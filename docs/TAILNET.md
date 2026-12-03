@@ -14,7 +14,7 @@ tailnet is in its `docs/reference/tailscale.md`.
 | Tag | `tag:address-validator`: tagged, **non-ephemeral**, key expiry disabled |
 | ACL | `tag:address-validator → tag:notifier:9000` (unit-failure dispatch, #232) and `→ tag:status:9000` (co-status liveness check-in, #255). `:9001` (notifier and co-status dev) is dropped |
 | Joined | 2026-09-29, Tailscale 1.102.4 from the official apt repo; 1.104.2 since 2026-10-23 (TS-2026-013, #345) |
-| DNS | MagicDNS owns `/etc/resolv.conf` (operator decision): every outbound name, USPS and Google included, resolves through `tailscaled` |
+| DNS | MagicDNS owns `/etc/resolv.conf` (operator decision): every outbound name, USPS and Google included, resolves through `tailscaled`. The `systemd-resolved` `resolvconf` shim is diverted so a restart can't leave it with no upstream (#450, [DNS triage](#dns-triage)) |
 
 `tailscaled` is roughly 51 MB RSS, and on this swapless host it is a
 page-allocation-failure casualty. See [HOST-MEMORY.md](HOST-MEMORY.md).
@@ -30,6 +30,45 @@ curl -s http://status:9000/health       # "environment": "production"
 A missing ACL rule looks like DNS failure (`Could not resolve host: notifier`),
 not like a refused connection: without the rule, notifier (or status) is absent
 from this node's netmap.
+
+## DNS triage
+
+`tailscaled` can lose every **public** name while tailnet names keep
+resolving: USPS, Google and GCS calls fail on name resolution, `notifier` and
+`status` still answer. It picks its DNS manager once, at start. If it finds
+its own `/etc/resolv.conf` (header `…/s/resolvconf-overwrite`) and any
+`resolvconf` on PATH, it takes that binary for openresolv, fails to read the
+OS config and keeps no upstream. The `systemd-resolved` package ships one,
+`/usr/sbin/resolvconf -> resolvectl`, even with the service masked, as here.
+
+**What arms it is an unclean stop.** A clean stop's `ExecStopPost=tailscaled
+--cleanup` restores the original file; a crash, a kill (an allocation
+failure, [HOST-MEMORY.md](HOST-MEMORY.md)) or a hard reset leaves tailscaled's
+file in place for the next start.
+
+Since 2026-12-03 the shim is diverted aside (#450):
+
+```bash
+journalctl -u tailscaled -b | grep 'dns: \['   # healthy: rc=unknown ret=direct, or rc=resolvconf resolvconf=no ret=direct
+journalctl -u tailscaled -b | grep dns-read-os-config-failed   # any line: failing now
+dpkg-divert --list | grep resolvconf           # …/usr/sbin/resolvconf to /usr/sbin/resolvconf.disabled-by-cannobserv
+```
+
+Failing reads `dns: [rc=resolvconf resolvconf=openresolv ret=openresolv]`,
+then `health(warnable=dns-read-os-config-failed): … exit status 1` and
+`forward: no upstream resolvers set, returning SERVFAIL`. Grep the journal:
+`tailscale status --json` `.Health` carries the message, never the code.
+
+```bash
+# Missing diversion (fix; DNS drops ~2 s)
+sudo dpkg-divert --local --rename --divert /usr/sbin/resolvconf.disabled-by-cannobserv --add /usr/sbin/resolvconf
+sudo systemctl restart tailscaled
+# Undo: re-arms the trap
+sudo dpkg-divert --local --rename --remove /usr/sbin/resolvconf && sudo systemctl restart tailscaled
+```
+
+The cohort standard (base-image bake, a sensor) is
+CannObserv/provisioner#250; #450 tracks adopting it here.
 
 ## Join or rejoin
 
