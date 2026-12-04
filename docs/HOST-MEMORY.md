@@ -270,6 +270,9 @@ disk. Docker stays for libpostal.
   `.claude/settings.local.json` (`tests/unit/test_settings_local_ignored.py`).
   A worktree session carries the block but no key, so its `codebase_*` calls
   fail. Search from a main-checkout session, or `grep`.
+- **`~/wslcb-licensing-tracker/` is a stub, not a clone** (#456): one
+  `.socraticode.json` selecting `codebase_wslcb-licensing-tracker` for
+  `linkedProjects`. Never delete it or clone over it.
 - **Nothing on a production path depends on it.** If `index` is down, search
   falls back to `grep`. A missing ACL grant shows up as DNS failure, not a
   denial ([TAILNET.md](TAILNET.md)).
