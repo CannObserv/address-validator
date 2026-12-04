@@ -1,3 +1,4 @@
 {
-  "projectId": "address-validator"
+  "projectId": "address-validator",
+  "linkedProjects": ["../wslcb-licensing-tracker"]
 }

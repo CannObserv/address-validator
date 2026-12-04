@@ -109,6 +109,50 @@ def test_project_id_is_qdrant_safe(config):
     assert set(config["projectId"]) <= PROJECT_ID_CHARS
 
 
+def test_linked_projects_are_relative_paths(config):
+    """Relative, so the link stays portable across hosts (CannObserv/index D8).
+
+    Upstream resolves each entry against the project root; an absolute path
+    pins one machine's layout into a committed file.
+    """
+    linked = config.get("linkedProjects", [])
+    assert isinstance(linked, list), "linkedProjects must be a list"
+    for entry in linked:
+        assert isinstance(entry, str), f"linkedProjects entry {entry!r} is not a string"
+        assert not entry.startswith("/"), f"linkedProjects entry {entry!r} is absolute"
+
+
+def _main_checkout() -> Path:
+    """The primary checkout, wherever this test runs from.
+
+    A worktree's root is .worktrees/<slug>/, where ``../<repo>`` names nothing;
+    the server resolves links from the main checkout (socraticode-health.sh).
+    """
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+    ).stdout.strip()
+    return Path(common).parent
+
+
+@pytest.mark.parametrize("entry", json.loads(CONFIG.read_text()).get("linkedProjects", []))
+def test_linked_project_selects_its_own_collection(entry: str):
+    """VM-local: each link resolves to a .socraticode.json naming its dir.
+
+    A mismatched or missing projectId silently selects a path-hash collection,
+    and includeLinked searches return nothing from it (#456). On this VM the
+    target is a one-file stub, not a clone (docs/HOST-MEMORY.md).
+    """
+    target = (_main_checkout() / entry).resolve()
+    stub = target / ".socraticode.json"
+    if not stub.exists():
+        pytest.skip(f"{stub} not present on this machine")
+    assert json.loads(stub.read_text()).get("projectId") == target.name
+
+
 def test_env_block_points_at_co_index(env):
     """Each key compared on its own, so a failure names the one that drifted."""
     for key, want in CLIENT_ENV.items():
