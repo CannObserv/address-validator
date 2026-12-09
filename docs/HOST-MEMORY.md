@@ -3,14 +3,15 @@
 Single-VM dev+prod means an interactive agent session shares 7.2 GiB **and no
 swap** with the production service. Two facts make that sharper than it sounds:
 
-- exe.dev session processes inherit `oom_score_adj` **-1000** from exe.dev's
-  `sshd`. The adj survives reparenting: the VS Code server that hosts Claude
-  Code outlives its ssh connection and ends up under PID 1 with no `sshd` above
-  it, still at -1000, so read the adj up the chain rather than look for `sshd`
-  (#236). `exe-init` is the kernel's `init=` and execs systemd, so no `exe-init`
-  process is left running (#238). No OOM killer can pick a session —
-  neither the kernel's nor earlyoom — so under real exhaustion something on
-  the host goes instead, `address-validator.service` included.
+- exe.dev session processes sit at `oom_score_adj` **0**. Since exe.dev moved
+  this VM to its new-generation boot chain on 2026-12-08 (kernel
+  `7.0.0-1018-exe`, #465), a resident `exe-init guestd` (root, -1000) starts
+  each session, and nothing below it inherits that: measured 2026-12-09,
+  `exe-init guestd` → `bash` → VS Code `code-…` → `MainThread` → `claude`, all
+  0, in `0::/init.scope`; no `sshd`. So the kernel's OOM killer and earlyoom
+  can both take a session; the service's reservation and
+  `OOMScoreAdjust=-500` (below) keep it behind them. Until 2026-12-08 an
+  `exe-init` build bug held sessions at -1000, so a service went instead (#238).
 - With no swap and a small `vm.min_free_kbytes`, the host does not reach the
   OOM killer at all in the common case. A burst allocation drains the free pool
   faster than reclaim refills it and `GFP_ATOMIC` callers that cannot sleep
@@ -34,7 +35,7 @@ Six defences, all installed rather than tuned at runtime:
 | Service reservation — `MemoryLow=512M`, `OOMScoreAdjust=-500` | `infra/address-validator.service` | `Service unit change` row under [Server lifecycle](DEPLOYMENT.md#server-lifecycle) |
 | Database reservation — `MemoryLow=384M`, **both levels** | `infra/system-postgresql-slice-memory.conf` + `infra/postgresql-memory.conf` | `sudo mkdir -p /etc/systemd/system/system-postgresql.slice.d /etc/systemd/system/postgresql@16-main.service.d && sudo cp infra/system-postgresql-slice-memory.conf /etc/systemd/system/system-postgresql.slice.d/10-memory-reservation.conf && sudo cp infra/postgresql-memory.conf /etc/systemd/system/postgresql@16-main.service.d/10-memory-reservation.conf && sudo systemctl daemon-reload` |
 | Atomic-allocation headroom — `vm.min_free_kbytes = 131072` | `infra/60-address-validator-memory.conf` | `sudo cp infra/60-address-validator-memory.conf /etc/sysctl.d/ && sudo sysctl --system` |
-| A killer that acts before the kernel stalls — libpostal first, never a session ([below](#earlyoom-kept-for-libpostal)) | `infra/earlyoom.default` | `sudo apt-get install -y earlyoom && sudo cp infra/earlyoom.default /etc/default/earlyoom && sudo systemctl restart earlyoom` |
+| A killer that acts before the kernel stalls — libpostal first, then the heaviest session process ([below](#earlyoom-kept-for-libpostal)) | `infra/earlyoom.default` | `sudo apt-get install -y earlyoom && sudo cp infra/earlyoom.default /etc/default/earlyoom && sudo systemctl restart earlyoom` |
 
 **A templated unit hides an extra level.** `postgresql@16-main.service` is a
 template instance, so systemd files it under an auto-created
@@ -78,10 +79,10 @@ tr '\0' ' ' < "/proc/$(systemctl show earlyoom -p MainPID --value)/cmdline"; ech
 ```
 
 `MemoryLow` is a **soft** floor — the kernel reclaims from the service only
-once everything unprotected is exhausted — and `OOMScoreAdjust=-500` cannot
-outrank a session at -1000; it does not need to, it needs to outrank the rest
-of the host. Steady-state RSS for the service is ~150 MB, so 512 MB is
-reservation, not a cap.
+once everything unprotected is exhausted — and `OOMScoreAdjust=-500` puts the
+service behind every unadjusted process, every session process included: with
+sessions at 0, a session is what goes. Steady-state RSS for the service is
+~150 MB, so 512 MB is reservation, not a cap.
 
 **What to lose, in order.** `/api/v2/health` already ranks these, and the
 reservations follow it rather than inventing a second opinion:
@@ -117,11 +118,9 @@ comes back with the data loss: read `df -h /run` and `ls -A /run/log/journal/*/`
 
 ## earlyoom: kept, for libpostal
 
-GH #225. earlyoom cannot close the session gap: 1.7 skips a -1000 process
-exactly as the kernel does (`kill.c:242-253`), `--prefer` or not, so a
-session, VS Code Server and anything they launch are never its victim. What it
-does is act before the kernel stalls, on the host's own processes, so what
-decides whether it earns its place is which one it takes.
+GH #225, #465. earlyoom acts before the kernel stalls, on `MemAvailable`, and
+at adj 0 it can take a session, VS Code Server or anything they launch, as the
+kernel can. What decides whether it earns its place is which process it takes.
 
 A dry run on 2026-09-24 answered that: stock earlyoom takes
 `wof-libpostal-s` (1.9 G), the first row of the table above, so it stays. But
@@ -135,11 +134,23 @@ run 2026-11-02 still takes `wof-libpostal-s` first). It `--avoid`s the service,
 postgres and the user manager, which puts postgres behind every small daemon,
 and `tailscaled`: without those three, it went third, and its
 `Restart=on-failure` treats a SIGTERM as clean, leaving DNS and the notifier hop
-down. `--avoid` is -300, a
-shift rather than an exemption. The session bus is left out on purpose:
-`dbus.socket` restarts it on next use, so it goes second. The file's header
-gives the reason for each flag. Where sessions sit at -1000, `--prefer`
-reaches nothing of theirs, so it names none of them.
+down. `--avoid` is -300, a shift rather than an exemption. The session bus is
+left out on purpose: `dbus.socket` restarts it on next use.
+
+**At adj 0 it also `--prefer`s the session** (#465): `MainThread` (node renames
+its main thread, so VS Code Server and its extension hosts carry it), `claude`,
+and `npm` (`npm exec socrat`; npx runs as `npm exec …`). `node` and `npx` are
+left out: no comm here carries them. Dry runs on 2026-12-09: the old arguments
+and these both send to `wof-libpostal-s` (badness 1142, 1951 MiB). They differ
+on the second pick, once libpostal is past its #248 start limit, read off the
+`-d` table (1.7 has no `--ignore`; sound only while no leading row is at
+-1000): the old ones took the user's `dbus-daemon` (800, 5 MiB), freeing
+nothing; these take VS Code's `MainThread` (988, ~250 MiB). Postgres backends
+(369) and the service (46) trail every session process either way. Declining
+it, as replicator did at 0 (CannObserv/replicator#112), was weighed: the
+kernel's order is the same, but acts only once it stalls, and broker's outage
+was a stall with nothing killed (gregoryfoster/skills#295). `sshd` left
+`--avoid`: nothing here runs it since 2026-12-08.
 
 Two traps, both silent. `apt install` starts the daemon on Debian's
 `-r 3600`, and `enable --now` never restarts it, so an `active` unit can run
@@ -149,19 +160,22 @@ backslash is dropped. The file uses neither.
 
 `tests/unit/test_earlyoom_config.py` holds the file to those rules. On this
 host only, it also checks that the running daemon carries the file's arguments
-and that this session's root still reads -1000. That premise is exe.dev's, not
-this repo's; if it flips, sessions become killable and #225 reopens.
+and that this session's root (the child of `exe-init guestd`) still reads 0.
+That premise is exe.dev's, not this repo's, and it changed once under a
+platform power-cycle. At -1000 no killer can take a session and `--prefer`
+reaches nothing of it: read `/exe.dev/bin/exe-init --version` and revisit this
+section.
 
 Re-measure after anything large starts running here. A dry run kills nothing
 and needs no root; read its verdict, never the `-d` badness column, which
-prints -1000 processes' scores from before the skip (upstream `init-socraticode`
-→ `references/host-memory.md` §4):
+prints -1000 processes' scores (`exe-init guestd`'s, here) from before the skip
+(upstream `init-socraticode` → `references/host-memory.md` §4):
 
 ```bash
 cd "$(mktemp -d)" && apt-get download earlyoom && dpkg-deb -x earlyoom_*.deb x
 timeout -s INT 2 ./x/usr/bin/earlyoom --dryrun -d -r 0 -m 99,98 -s 100,100 \
-  --prefer '^(wof-libpostal)' \
-  --avoid '^(uvicorn|postgres|systemd|[(]sd-pam[)]|tailscaled|sshd)$' > dry.txt 2>&1
+  --prefer '^(wof-libpostal|MainThread|claude|npm)' \
+  --avoid '^(uvicorn|postgres|systemd|[(]sd-pam[)]|tailscaled)$' > dry.txt 2>&1
 grep -m1 '^sending .* to process' dry.txt   # want wof-libpostal-s
 ```
 
@@ -194,8 +208,9 @@ machine setting alone carried it.
 An exact spec launches from its own npx tree — built on first launch, so warm
 it. The disk GC never prunes it: its `npx` tier keeps `sha512(spec)[:16]` for
 both declared specs, recomputed each run, and an unreadable source keeps every
-tree (#322, #326; `npx_spec_files` in [TIMERS.md](TIMERS.md) → Disk GC). Install capped, with `choom`: sessions here sit at
-`oom_score_adj` -1000, where a cap stalls rather than kills.
+tree (#322, #326; `npx_spec_files` in [TIMERS.md](TIMERS.md) → Disk GC). Install capped, with `choom`: at adj 0 the cap
+kills an overrun rather than stalling it, and `choom -n 500` makes the install
+the session process any killer takes first (#465).
 
 ```bash
 npm view socraticode version        # pick a literal; never @latest

@@ -1,15 +1,19 @@
-"""Drift guard: earlyoom's written configuration, and the host class it assumes (GH #225).
+"""Drift guard: earlyoom's written configuration, and the host class it assumes (GH #225, #465).
 
-Sessions here inherit ``oom_score_adj`` -1000 from exe.dev's ``sshd``, and
-earlyoom 1.7 skips a -1000 process exactly as the kernel does (``kill.c:242-253``),
-``--prefer`` or not. So earlyoom can never take a session on this host; what it
-can do is shed the host's own processes before the kernel stalls. A dry run on
-2026-09-24 showed stock earlyoom taking libpostal first, the process
-``docs/HOST-MEMORY.md`` ranks first to lose, but postgres fifth. So it is kept,
-and ``infra/earlyoom.default`` sets the order with ``--prefer``/``--avoid``
-rather than leaving it to RSS.
+Sessions here sit at ``oom_score_adj`` 0: since exe.dev's new-generation boot
+chain (2026-12-08, #465) they start from a resident ``exe-init guestd``, which
+alone keeps -1000. So the kernel's OOM killer and earlyoom can both take a
+session, and the service's ``OOMScoreAdjust=-500`` puts it behind every session
+process. (Until then they inherited -1000, an ``exe-init`` build bug, #238, and
+no killer could pick one.) A dry run on 2026-09-24 showed stock earlyoom taking
+libpostal first, the process ``docs/HOST-MEMORY.md`` ranks first to lose, but
+postgres fifth. So it is kept, and ``infra/earlyoom.default`` sets the order
+with ``--prefer``/``--avoid`` rather than leaving it to RSS. Re-run at 0 on
+2026-12-09 it still takes libpostal first; ``--prefer`` then names the session's
+own processes, so the second pick is the heaviest of them, not the user's
+session bus.
 
-Four ways the file silently regresses, guarded here:
+Five ways the file silently regresses, guarded here:
 
 - a value gains a space, or a regex a backslash. Debian's unit expands
   ``$EARLYOOM_ARGS`` unquoted, so a space splits the value into a stray
@@ -17,6 +21,9 @@ Four ways the file silently regresses, guarded here:
   dropped with no error at all;
 - ``--prefer`` stops matching libpostal's comm, which the kernel truncates to 15
   characters (a ``$``-anchored full binary name matches nothing);
+- ``--prefer`` stops reaching a session's own processes (``MainThread``,
+  ``claude``, ``npm exec socrat``), so a session no longer goes before the
+  small daemons;
 - ``--avoid`` stops covering the service, postgres or the user manager, or a
   process matches both regexes;
 - ``-s 100,100`` goes, so swap added later makes earlyoom wait for it to drain.
@@ -26,9 +33,9 @@ Two checks read host state, so they run only on the host and skip elsewhere:
 - the running daemon carries this file's arguments. ``apt install`` starts it on
   stock ``-r 3600``, and ``enable --now`` never restarts it, so a unit that
   reads active can be running something else;
-- this session's root still sits at -1000. Nothing in this repo sets that. If
-  exe.dev's inheritance changes, sessions become killable, the premise above is
-  wrong, and #225 needs revisiting.
+- this session's root still sits at 0. Nothing in this repo sets that. If
+  exe.dev's chain changes back to -1000, no killer can take a session, the
+  service goes instead, and the premise above (and earlyoom's order) is wrong.
 """
 
 import os
@@ -50,11 +57,15 @@ on_the_host = pytest.mark.skipif(socket.gethostname() != HOST, reason=f"not {HOS
 # earlyoom's regexes match /proc/<pid>/comm, which the kernel truncates to 15 chars.
 COMM_LEN = 15
 LIBPOSTAL_COMM = "wof-libpostal-s"  # pelias/libpostal-service's wof-libpostal-server
+# A session's own processes, as the kernel names them: node renames its main thread
+# (VS Code Server, its extension hosts), and npx runs as `npm exec <pkg>`.
+SESSION_COMMS = ("MainThread", "claude", "npm exec socrat")
 
-# Userspace comms on the host, 2026-09-24: every /proc/<pid>/comm with a non-zero
-# VmRSS (kernel threads have none), less one-off commands (sleep, sort, tr).
-# SocratiCode's qdrant, ollama and llama-server left with the local store (#381);
-# tailscaled arrived after the snapshot (#232).
+# Userspace comms on the host, 2026-12-09: every /proc/<pid>/comm with a non-zero
+# VmRSS (kernel threads have none), less one-off commands (ruff, sleep, sort, tr)
+# and VS Code's versioned `code-<commit>` CLI. sshd and sshd-session left with the
+# 2026-12-08 boot chain, which brought a resident exe-init (#465); SocratiCode's
+# qdrant, ollama and llama-server left with the local store (#381).
 HOST_COMMS = frozenset(
     {
         "(sd-pam)",
@@ -69,12 +80,11 @@ HOST_COMMS = frozenset(
         "docker-proxy",
         "dockerd",
         "earlyoom",
+        "exe-init",
         "npm exec socrat",
         "polkitd",
         "postgres",
         "sh",
-        "sshd",
-        "sshd-session",
         "systemd",
         "systemd-journal",
         "systemd-logind",
@@ -85,10 +95,13 @@ HOST_COMMS = frozenset(
     }
 )
 
-OOM_FLOOR = -1000
-# What exe.dev starts a session from; the -1000 is theirs, inherited or not.
-SESSION_PARENTS = frozenset({"exe-init", "sshd"})
-# PID 1's own cgroup. exe.dev's sshd starts outside systemd and sits in it, as does
+# What a session's root reads since the 2026-12-08 new-gen chain (#465); -1000 was
+# the old exe-init build bug (#238).
+SESSION_ADJ = 0
+# What exe.dev starts a session from: the resident `exe-init guestd` (root, -1000;
+# its children do not inherit that). No sshd runs here since 2026-12-08.
+SESSION_PARENTS = frozenset({"exe-init"})
+# PID 1's own cgroup. exe-init guestd starts outside systemd and sits in it, as does
 # anything it spawns, reparented or not; systemd never puts a unit's process there.
 INIT_SCOPE = "0::/init.scope"
 
@@ -169,6 +182,19 @@ def test_libpostal_is_preferred() -> None:
     )
 
 
+@pytest.mark.parametrize("comm", SESSION_COMMS)
+def test_session_processes_are_preferred(comm: str) -> None:
+    # At adj 0 (#465) a killer can take a session. Preferring it makes the heaviest
+    # session process the second pick after libpostal (dry run 2026-12-09), not the
+    # user's 5 MiB session bus, which frees nothing and forces another round.
+    assert re.search(_flag("--prefer"), comm), (
+        f"--prefer does not match {comm!r}. Sessions sit at oom_score_adj 0 here, so "
+        "a session process should go before the host's small daemons; if sessions "
+        "are back at -1000, test_sessions_here_sit_at_0 fails too and --prefer "
+        "reaches nothing of theirs"
+    )
+
+
 def test_every_preferred_name_runs_here() -> None:
     # A name nothing on the host carries is dead config that reads as an OOM
     # order: qdrant, ollama and llama-server outlived their removal (#381).
@@ -213,9 +239,11 @@ def _session_root_adj(proc: Path, pid: int) -> int | None:
     Walks the ancestry to the first process whose parent is in
     ``SESSION_PARENTS`` and reads that one, not ``pid`` itself: a leaf can be
     ``choom``'d (HOST-MEMORY.md's capped install is), the session root cannot.
-    A session that outlives its ssh connection is reparented to PID 1 with no
-    sshd left above it (#236); then the root is the child of PID 1, if it sits
-    in ``INIT_SCOPE``. ``None`` when no ancestor is a session: CI, a systemd
+    A session that outlives its parent is reparented to PID 1 with no
+    ``exe-init`` left above it (#236, then under sshd); then the root is the
+    child of PID 1, if it sits in ``INIT_SCOPE``. ``SESSION_PARENTS`` is checked
+    first, so guestd itself (a child of PID 1 in ``INIT_SCOPE``, at -1000) is
+    never read as the root. ``None`` when no ancestor is a session: CI, a systemd
     unit, cron.
     """
     while pid > 1:
@@ -241,26 +269,34 @@ def _fake_process(
     (proc / str(pid) / "cgroup").write_text(f"{cgroup}\n")
 
 
-def test_a_session_under_sshd_reports_its_root(tmp_path: Path) -> None:
-    _fake_process(tmp_path, 245, 1, "sshd", -1000)
-    _fake_process(tmp_path, 800, 245, "sshd-session", -1000)
-    _fake_process(tmp_path, 900, 800, "npm", 500)  # a choom'd leaf
-    assert _session_root_adj(tmp_path, 900) == -1000
+def test_a_session_under_guestd_reports_its_root(tmp_path: Path) -> None:
+    # The chain measured 2026-12-09 (#465): systemd → exe-init guestd (-1000, in
+    # init.scope) → bash → VS Code server → claude, all at 0. The root is guestd's
+    # child, not guestd, though both sit in init.scope under PID 1.
+    _fake_process(tmp_path, 1, 0, "systemd", 0)
+    _fake_process(tmp_path, 198, 1, "exe-init", -1000)
+    _fake_process(tmp_path, 851, 198, "bash", 0)
+    _fake_process(tmp_path, 881, 851, "code-c4453f8ea4", 0)
+    _fake_process(tmp_path, 1040, 881, "MainThread", 0)
+    _fake_process(tmp_path, 1220, 1040, "claude", 0)
+    _fake_process(tmp_path, 1300, 1220, "npm", 500)  # a choom'd leaf
+    assert _session_root_adj(tmp_path, 1300) == 0
 
 
 def test_a_session_reparented_to_pid_1_reports_its_root(tmp_path: Path) -> None:
-    # The VS Code server outlives its ssh connection (#236): sshd is gone from the chain.
+    # The VS Code server outlives what started it (#236, then sshd): no parent is
+    # left in the chain, and the root is PID 1's child in init.scope.
     _fake_process(tmp_path, 1, 0, "systemd", 0)
-    _fake_process(tmp_path, 1031, 1, "sh", -1000)
-    _fake_process(tmp_path, 1035, 1031, "node", -1000)
-    _fake_process(tmp_path, 1125, 1035, "claude", -1000)
+    _fake_process(tmp_path, 1031, 1, "sh", 0)
+    _fake_process(tmp_path, 1035, 1031, "node", 0)
+    _fake_process(tmp_path, 1125, 1035, "claude", 0)
     _fake_process(tmp_path, 1200, 1125, "npm", 500)  # a choom'd leaf
-    assert _session_root_adj(tmp_path, 1200) == -1000
+    assert _session_root_adj(tmp_path, 1200) == 0
 
 
-def test_a_session_under_a_resident_exe_init_reports_its_root(tmp_path: Path) -> None:
-    # #238's newer layout: exe-init stays running and starts sessions itself, so its
-    # child is the root wherever the child's cgroup is.
+def test_a_session_under_exe_init_as_pid_1_reports_its_root(tmp_path: Path) -> None:
+    # exe-init's child is the root wherever the child's cgroup is, and whatever it
+    # reads: a -1000 root is reported as such, for the premise test to catch.
     _fake_process(tmp_path, 1, 0, "exe-init", -1000)
     _fake_process(tmp_path, 400, 1, "sh", -1000, cgroup="0::/exe.slice/session.scope")
     _fake_process(tmp_path, 401, 400, "npm", 500)  # a choom'd leaf
@@ -307,13 +343,17 @@ def test_the_running_daemon_has_this_files_arguments() -> None:
 
 
 @on_the_host
-def test_sessions_here_are_still_exempt() -> None:
+def test_sessions_here_sit_at_0() -> None:
     adj = _session_root_adj(Path("/proc"), os.getpid())
     if adj is None:
         pytest.skip("not run from an exe.dev session")
-    assert adj == OOM_FLOOR, (
-        f"this session's root reads oom_score_adj={adj}, not {OOM_FLOOR}: exe.dev no "
-        "longer exempts sessions here, so a killer can now take one. HOST-MEMORY.md's "
-        "premise is wrong and #225's keep decision needs revisiting — at 0, upstream "
-        "init-socraticode host-memory.md §4 --prefers the session's own processes"
+    assert adj == SESSION_ADJ, (
+        f"this session's root reads oom_score_adj={adj}, not {SESSION_ADJ}. Since "
+        "2026-12-08 (#465) sessions start from a resident `exe-init guestd` (root, "
+        "-1000) and read 0 themselves; -1000 is the old exe-init build bug (#238) "
+        "back. Read `/exe.dev/bin/exe-init --version` and `pgrep -a exe-init` (is "
+        "guestd still the session parent?), then revisit docs/HOST-MEMORY.md: at "
+        "-1000 no killer can take a session, so the service goes instead, and "
+        "earlyoom's --prefer reaches nothing of theirs (upstream init-socraticode "
+        "host-memory.md §1, §4)"
     )

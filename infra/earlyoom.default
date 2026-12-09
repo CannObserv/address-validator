@@ -1,37 +1,45 @@
-# earlyoom configuration for the address-validator host (GH #225).
+# earlyoom configuration for the address-validator host (GH #225, #465).
 #
 # Install: sudo cp infra/earlyoom.default /etc/default/earlyoom \
 #          && sudo systemctl restart earlyoom
 # Restart, never `enable --now`: that leaves an active daemon on the arguments
 # it started with. Verify: tests/unit/test_earlyoom_config.py (on the host).
 #
-# What it can reach here. Sessions inherit oom_score_adj -1000 from exe.dev's
-# sshd, and earlyoom 1.7 skips a -1000 process exactly as the kernel does
-# (kill.c:242-253), --prefer or not. So it never takes a session, VS Code
-# Server or anything they launch. What it does is act before the kernel
-# stalls, on this host's own processes.
+# What it can reach here. Session processes sit at oom_score_adj 0 since
+# exe.dev's 2026-12-08 boot chain (#465): only the resident `exe-init guestd`
+# keeps -1000. So earlyoom, like the kernel, can take a session, VS Code Server
+# or anything they launch, and acts before the kernel stalls. (Until then
+# sessions inherited -1000, an exe-init build bug (#238), and it never could.)
 #
 # Why it is kept. A dry run on 2026-09-24 (stock -r 3600) chose
 # wof-libpostal-s (1.9 G, badness 842), the process docs/HOST-MEMORY.md ranks
-# first to lose. The next picks were the user's session bus (dbus-daemon), the
-# user manager (systemd, (sd-pam)) and then postgres, fifth, which is an HTTP
-# 503. This file sets the order instead of leaving it to RSS:
+# first to lose; postgres came fifth, an HTTP 503. Re-run at adj 0 on
+# 2026-12-09, these arguments still send to wof-libpostal-s (1142) first.
+# What they change is the second pick, once libpostal is past its #248 start
+# limit: the heaviest session process (VS Code's MainThread, ~250 MiB, 988)
+# instead of the user's session bus (5 MiB, 800), which frees almost nothing
+# and forces another round. The service (346) and postgres (70) come after
+# every session process either way.
 #
 # --prefer  +300: libpostal, adj 0, which comes back on its own (Restart=always,
-#           up to its #248 start limit). SocratiCode's qdrant, ollama and
-#           llama-server were here until the local store retired (#381); a
-#           local store brought back puts all three back. Matched against
-#           /proc/<pid>/comm, which the kernel truncates to 15 chars, so
-#           libpostal is prefix-matched, never $-anchored.
+#           up to its #248 start limit) and outranks everything by RSS; then
+#           the session's own processes: MainThread (node renames its main
+#           thread, so VS Code Server and its extension hosts show as that),
+#           claude, and npm (`npm exec socrat`, and npx, which runs as
+#           `npm exec ...`). node and npx are left out: neither comm runs here.
+#           SocratiCode's qdrant, ollama and llama-server were here until the
+#           local store retired (#381); a local store brought back puts all
+#           three back. Matched against /proc/<pid>/comm, which the kernel
+#           truncates to 15 chars, so names are prefix-matched, never
+#           $-anchored.
 # --avoid   -300: the service (uvicorn), postgres, and the user manager
 #           (systemd, (sd-pam)), which `systemd-run --user` caps need;
 #           tailscaled, which owns DNS and the notifier hop and stays down after
 #           a SIGTERM (Restart=on-failure counts it clean; third without this,
-#           #381); sshd in case sessions ever stop being -1000. -300 is a shift,
-#           not an
-#           exemption: postgres drops from fifth to behind every small daemon.
-#           dbus-daemon is left out on purpose: dbus.socket restarts it on
-#           next use, so it goes second, after libpostal.
+#           #381). sshd left with the 2026-12-08 chain (#465). -300 is a shift,
+#           not an exemption: postgres drops from fifth to behind every small
+#           daemon. dbus-daemon is left out on purpose: dbus.socket restarts it
+#           on next use, so it goes after libpostal and the session.
 # -m 10,5   earlyoom's built-in defaults, written down: SIGTERM at 10% available,
 #           SIGKILL at 5%. Debian's own file sets only -r 3600.
 # -s 100,100  No effect without swap. If swap is ever added, memory alone
@@ -41,4 +49,4 @@
 # expansion itself: a space inside a regex makes it two arguments, and a
 # backslash is dropped (\. reaches earlyoom as ., matching anything). So no
 # spaces, no escapes, no inner quotes; a literal character is [(] or [.].
-EARLYOOM_ARGS="-r 3600 -m 10,5 -s 100,100 --prefer ^(wof-libpostal) --avoid ^(uvicorn|postgres|systemd|[(]sd-pam[)]|tailscaled|sshd)$"
+EARLYOOM_ARGS="-r 3600 -m 10,5 -s 100,100 --prefer ^(wof-libpostal|MainThread|claude|npm) --avoid ^(uvicorn|postgres|systemd|[(]sd-pam[)]|tailscaled)$"
