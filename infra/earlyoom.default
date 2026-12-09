@@ -18,8 +18,8 @@
 # What they change is the second pick, once libpostal is past its #248 start
 # limit: the heaviest session process (VS Code's MainThread, ~250 MiB, 988)
 # instead of the user's session bus (5 MiB, 800), which frees almost nothing
-# and forces another round. The service (346) and postgres (70) come after
-# every session process either way.
+# and forces another round. Postgres backends (369) and the service (46) come
+# after every session process either way.
 #
 # --prefer  +300: libpostal, adj 0, which comes back on its own (Restart=always,
 #           up to its #248 start limit) and outranks everything by RSS; then
