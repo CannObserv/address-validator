@@ -143,5 +143,10 @@ jobs:
       - run: uv run alembic upgrade head
         env:
           VALIDATION_CACHE_DSN: postgresql+asyncpg://address_validator:address_validator_dev@localhost/address_validator_test
+      # The backup-rehearsal test restores into <test db>_rehearsal and fails
+      # (never skips) without it; on the host it is provisioned by hand.
+      - run: createdb -h localhost -U address_validator -O address_validator address_validator_test_rehearsal
+        env:
+          PGPASSWORD: address_validator_dev
       # -rs: the skip reasons, so a host-only test is never read as covered.
       - run: uv run pytest -rs
