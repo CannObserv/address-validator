@@ -1,6 +1,7 @@
 # Proposes the version bumps nothing else does (#361). Security updates arrive
-# on an advisory regardless of this file. There's no PR CI here: every PR lands
-# through the pre-ship merge path in docs/DEPENDENCY-POLICY.md (Dependabot).
+# on an advisory regardless of this file. CI (ci.yml, #470) runs the full
+# suite on every bot PR; it lands through the merge path in
+# docs/DEPENDENCY-POLICY.md (Dependabot).
 #
 # Guarded by tests/ci/test_dependabot.py and tests/ci/test_dependabot_repo.py.
 # Every key below fails SILENTLY when wrong: no PRs, no error anywhere a person
@@ -21,7 +22,7 @@ updates:
     schedule:
       interval: "weekly"
     # Default 5; past it no version update opens and nothing says so. One PR
-    # per action (1 today); the guard derives the bound.
+    # per action (3 today); the guard derives the bound.
     open-pull-requests-limit: 5
     # The PR's commit lands as-is: "[chore]: bump …" is the repo's form.
     commit-message:
