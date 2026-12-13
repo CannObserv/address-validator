@@ -36,6 +36,9 @@ concurrency:
 permissions:
   contents: read
 
+# Every job on ubuntu-24.04, the host's release, never ubuntu-latest: that
+# moved to 26.04, whose pg_dump 18 infra/backup_db.py refuses against the
+# Postgres 16 server (as on the host). Guarded by test_gate_workflow.py.
 env:
   # Every uv call asserts uv.lock matches pyproject.toml: a stale lock fails
   # here, never silently re-resolved by a later `uv run`.
@@ -47,7 +50,7 @@ jobs:
   # byte difference from the committed CSS fails it), ESLint and Prettier.
   # vitest is no hook, so it runs here as its own step.
   gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -81,7 +84,7 @@ jobs:
   # step: loud, never a skip. No expression inside `run:`: inputs via env.
   attest:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -109,7 +112,7 @@ jobs:
   test:
     needs: attest
     if: ${{ !cancelled() && (needs.attest.outputs.attested != 'yes' || (github.event_name != 'push' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'pull_request' && (github.event.pull_request.user.type == 'Bot' || github.event.pull_request.head.repo.full_name != github.repository))) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read

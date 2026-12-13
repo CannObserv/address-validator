@@ -47,6 +47,9 @@ EXTRA_CHECKS = {"npm run test:js": "vitest: no pre-commit hook runs it"}
 # silently drops it from ruleset 27848845's required set: the ruleset waits
 # for a name no run reports.
 CI_JOBS = {"gate", "attest", "test"}
+# The host's Ubuntu release. ubuntu-latest moved to 26.04 (pg_dump 18), and
+# infra/backup_db.py refuses a pg_dump whose major isn't the server's 16.
+RUNNER = "ubuntu-24.04"
 # Grants beyond `contents: read`, by job. attest reads the combined status.
 EXTRA_PERMISSIONS = {"attest": {("statuses", "read")}}
 # -----------------------------------------------------------------------------
@@ -155,3 +158,8 @@ def test_checkouts_bring_the_skill_submodules() -> None:
         for step in job.get("steps", []):
             if str(step.get("uses", "")).startswith("actions/checkout"):
                 assert (step.get("with") or {}).get("submodules") == "recursive", job_id
+
+
+def test_every_job_runs_on_the_hosts_release() -> None:
+    runners = {job_id: job.get("runs-on") for job_id, job in _jobs().items()}
+    assert set(runners.values()) == {RUNNER}, runners
