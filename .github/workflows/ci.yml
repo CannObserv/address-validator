@@ -1,0 +1,155 @@
+# The clean-runner gate (#470). Main is PR-only (ruleset 27848845); `gate`,
+# `attest` and `test` are meant as its required checks. CI is a gate, never a
+# deploy: the VM deploys by pulling main.
+#
+# The local-gate attestation (shipping-work's references/attestation.md, as
+# CannObserv/index): a commit shipped through push.sh carries the commit
+# status gate/local = success, posted only after scripts/pre-ship.sh passed on
+# its exact tree; that wrapper runs the integration tier too, so the
+# attestation covers the whole suite. `test` skips for that commit on a branch
+# push or a human, same-repo PR, and runs for everything else: every merge
+# commit on main (it carries no gate/local), Dependabot's and the skills
+# hook's PRs, a fork's, a manual run and the daily schedule. `gate` always
+# runs. gate/local itself is never a required check.
+#
+# Guarded by tests/ci/test_gate_workflow.py (job shape, provisioning, lock)
+# and tests/ci/test_ci_attestation.py (the `if:`s, evaluated per trigger).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  # The backstop: `test` on main's tip at least daily, whatever merged.
+  schedule:
+    - cron: "41 7 * * *"
+
+# A schedule and a manual run each get their own group. GitHub keeps one
+# pending run per group and cancels the older, whatever cancel-in-progress
+# says, so a push queued behind one would cancel its clean-runner `test`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.event_name == 'workflow_dispatch' && 'dispatch' || github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Every job on ubuntu-24.04, the host's release, never ubuntu-latest: that
+# moved to 26.04, whose pg_dump 18 infra/backup_db.py refuses against the
+# Postgres 16 server (as on the host). Guarded by test_gate_workflow.py.
+env:
+  # Every uv call asserts uv.lock matches pyproject.toml: a stale lock fails
+  # here, never silently re-resolved by a later `uv run`.
+  UV_LOCKED: "1"
+
+jobs:
+  # pre-commit's own definition over every file: ruff, ruff format,
+  # shellcheck, the three tests/shell sandbox rigs, the Tailwind rebuild (a
+  # byte difference from the committed CSS fails it), ESLint and Prettier.
+  # vitest is no hook, so it runs here as its own step.
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # Submodules: tests and pre-ship read the vendored skills; both public.
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      # setup-uv: an immutable tag, since upstream floats no major from v8 on
+      # (CannObserv/index#26). uv pinned to the host's; no required-version.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.5"
+          python-version: "3.12"
+          enable-cache: true
+      # package.json engines: >=24.15 <25.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: uv sync
+      - run: npm ci
+      - run: npm run test:js
+      - run: uv run pre-commit run --all-files --show-diff-on-failure
+
+  # Reads gate/local on the commit, on the two events whose answer can skip
+  # `test`; elsewhere an unset output reads as not attested. On pull_request
+  # it reads the PR's head: github.sha is the merge commit, which nobody
+  # gated. The combined status keeps each context's latest state, a page
+  # holds 30 contexts unless more are asked for, and a refused read fails the
+  # step: loud, never a skip. No expression inside `run:`: inputs via env.
+  attest:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      attested: ${{ steps.attest.outputs.attested }}
+    steps:
+      - id: attest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          n=$(gh api "repos/$REPO/commits/$HEAD/status?per_page=100" --jq '[.statuses[] | select(.context == "gate/local" and .state == "success")] | length')
+          v=$([ "$n" -gt 0 ] && echo yes || echo no)
+          echo "attested=$v" >>"$GITHUB_OUTPUT"
+          echo "gate/local on $HEAD: attested=$v" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The full suite (integration tier and the 80% coverage floor included)
+  # against Postgres. Skipped only for an attested commit on a branch push or
+  # a human, same-repo PR. Job-level, so a skip reads `skipped`, never
+  # `success`. `!cancelled()` replaces the implicit success() that `needs`
+  # adds, which would skip `test` whenever `attest` failed or was skipped.
+  # One line: a folded block keeps the newlines of more-indented lines.
+  test:
+    needs: attest
+    if: ${{ !cancelled() && (needs.attest.outputs.attested != 'yes' || (github.event_name != 'push' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'pull_request' && (github.event.pull_request.user.type == 'Bot' || github.event.pull_request.head.repo.full_name != github.repository))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # tests/conftest.py's TEST_CACHE_DSN is a constant the schema-drift test
+    # imports, so the container matches it rather than an env override. The
+    # host runs 16. Google's mirror of the official image: an anonymous Docker
+    # Hub pull is rate-limited on shared runners (CannObserv/processor#43).
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16
+        env:
+          POSTGRES_USER: address_validator
+          POSTGRES_PASSWORD: address_validator_dev
+          POSTGRES_DB: address_validator_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U address_validator -d address_validator_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.5"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+      # Migration replay from empty; the drift fixture would also run it.
+      # alembic.ini's URL is a placeholder: env.py reads the DSN (conftest's).
+      - run: uv run alembic upgrade head
+        env:
+          VALIDATION_CACHE_DSN: postgresql+asyncpg://address_validator:address_validator_dev@localhost/address_validator_test
+      # The backup-rehearsal test restores into <test db>_rehearsal and fails
+      # (never skips) without it; on the host it is provisioned by hand.
+      - run: createdb -h localhost -U address_validator -O address_validator address_validator_test_rehearsal
+        env:
+          PGPASSWORD: address_validator_dev
+      # -rs: the skip reasons, so a host-only test is never read as covered.
+      - run: uv run pytest -rs

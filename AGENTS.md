@@ -115,13 +115,14 @@ uv run pytest --no-cov -x      # fast, stop on first failure
 uv run pytest --no-cov -m integration    # integration tests only
 uv run pytest --no-cov -m "not integration"  # unit tests only (faster; coverage fails below 80% on partial runs)
 uv run ruff check .             # lint
-uv run ruff check . --fix       # lint + autofix
 uv run ruff format .            # format
 ```
 
 Admin JS (vitest, ESLint, Prettier): `npm run test:js`, `npm run lint:js`, `npm run format:js:check`, `npm run format:js`.
 
-Coverage floor: **80%** line + branch. Baseline ~93% — don't regress. Pre-commit hooks must pass before any commit (ruff; ESLint + Prettier when admin JS is touched; shellcheck + sandbox rig when infra/test shell scripts are touched).
+Coverage floor: **80%** line + branch. Baseline ~96% — don't regress. Pre-commit hooks must pass before any commit.
+
+CI (#470): `gate` (pre-commit + vitest) always; `test` (Postgres, full suite) skips on `gate/local`-attested heads → [merge mode](docs/DEPLOYMENT.md#merge-mode-pr-426).
 
 **NEVER** source `/etc/address-validator/.env` before running tests. It points `VALIDATION_CACHE_DSN` at the production database; the audit middleware writes real rows on every `TestClient` request. `tests/conftest.py` sets it via `os.environ.setdefault`, so `uv run pytest` needs no shell prep. Standalone scripts: `.env.test`.
 
