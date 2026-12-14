@@ -3,7 +3,8 @@
 ``.skills/attest-local-gate`` tells the vendored ``shipping-work`` ``push.sh``
 to gate the exact clean tree before it pushes, then post the commit status
 ``gate/local`` = ``success`` on the pushed SHA (gregoryfoster/skills#688).
-There is no PR CI here, so the status is evidence on each PR head, not a skip.
+CI's ``test`` job skips on an attested branch push or human PR (#470); the
+status itself is never a required check.
 
 The knob is read from **the commit being shipped**, never the work tree, and
 only a regular file counts: absent or ``off`` silently stops attesting, and
@@ -11,8 +12,8 @@ anything else (a symlink, two words, an empty file) is exit 2 before the push.
 Neither shows up until a ship, so this test is the notice.
 
 The vendored reader runs here against a scratch commit of this tree's knob.
-It ships in a submodule CI doesn't initialise: off this host that is a skip, on
-it a failure (``bash .skills/doctor.sh``). The rest are pure parses.
+It ships in a submodule: off this host a missing one is a skip (CI checks
+submodules out), on it a failure (``bash .skills/doctor.sh``). The rest are pure parses.
 
 Shape from ``tests/unit/test_merge_mode_knob.py``.
 """

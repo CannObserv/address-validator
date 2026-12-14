@@ -1,0 +1,6 @@
+# shipping-work's PR pass merges once CI is green on the pushed head
+# (gregoryfoster/skills#760, #470); an attested head counts as green with
+# `test` skipped. Read from the primary checkout by pr-merge.sh. Absent or
+# `review`: the PR pass stops at an open PR. Pinned by
+# tests/unit/test_pr_merge_knob.py.
+on-green

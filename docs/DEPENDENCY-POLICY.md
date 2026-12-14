@@ -94,7 +94,7 @@ The npm twin of the [Python table](#auditing-317). A dismissed Dependabot alert 
 
 ### Merge path
 
-There's no PR CI (`gh pr checks` is always empty), so **pre-ship on the PR's current head is the gate**. Land one PR at a time, because each merge puts the others behind `main`.
+CI runs on every PR (#470) and never skips `test` for a bot's PR, so `gh pr checks <n>` must be green; **pre-ship on the PR's current head is still the local gate**. Land one PR at a time, because each merge puts the others behind `main`.
 
 Run the block from the main checkout as **one script** (one Bash call), not line by line: `set -e` is what turns each check into a gate, so a red one stops the run before `gh pr merge`. In a login shell it would close the shell instead.
 
@@ -136,6 +136,8 @@ uv run pre-commit run --all-files
 bash scripts/pre-ship.sh                     # wraps the vendored gate: PYTHONPATH=src
 uv audit --frozen                            # each advisory held in the Auditing table: --ignore <ID>
 uv lock --check
+test "$(gh pr view $N --json headRefOid -q .headRefOid)" = "$SHA"
+gh pr checks $N --watch --fail-fast         # CI (#470): a bot's PR always runs `test`
 # 4. Merge exactly the head that was gated, with nothing rewritten under it.
 test -z "$(git status --porcelain)"
 gh pr merge $N --merge --match-head-commit "$SHA"
