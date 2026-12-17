@@ -67,6 +67,9 @@ sudo systemctl restart tailscaled
 sudo dpkg-divert --local --rename --remove /usr/sbin/resolvconf && sudo systemctl restart tailscaled
 ```
 
+A patch run's health checks resolve both providers' names (`getent ahostsv4`,
+#482): a lost upstream is a probe finding and fails `--post-boot`.
+
 The cohort standard (base-image bake, a sensor) is
 CannObserv/provisioner#250; #450 tracks adopting it here.
 

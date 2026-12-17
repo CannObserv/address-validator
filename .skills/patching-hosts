@@ -6,11 +6,15 @@ class production
 posture scheduled
 cadence weekly
 
-# Weekly, Thursday 18:00-21:00 UTC (decided 2026-11-06, #272/#311): runs are
-# interactive, so they sit in Pacific working hours, 10:00-13:00 PST and
-# 11:00-14:00 PDT. UTC, so DST moves the Pacific reading, never the window.
-# A week with nothing pending ends at the probe (run.md).
-window Thu 18:00-21:00
+# Weekly, Tuesday 15:15-23:30 UTC (#479; was Thu 18:00-21:00, #272/#311): the
+# cohort's operator patch day. Its planner launches 12:00Z and takes a window
+# opening at or after 12:00Z, closing by 12:00Z next day, on a Pacific weekday,
+# with no quiet range inside (it doesn't wait one out, #476). Opens where quiet
+# 13:25-15:15 ends; closes before power-map's Tuesday-evening window (Wed 01:00Z).
+# Owner-attended runs: 07:15-15:30 PST, 08:15-16:30 PDT. UTC, so DST moves the
+# Pacific reading, never the window. A week with nothing pending ends at the
+# probe (run.md).
+window Tue 15:15-23:30
 
 # Daily 02:30 address-validator-backup (#240; done by 02:45, its timeout),
 # 03:00 audit-archive, 04:00 cache-sweep, 05:15 +30min cannobserv-disk-gc
@@ -32,19 +36,20 @@ quiet 13:25-15:15
 service address-validator.service
 # Docker in the production path (CA parsing sidecar).
 service libpostal.service
-exception ordering:libpostal.service 2027-01-31 stateless parser sidecar; never touches Postgres, so no After= on it
-
+exception ordering:libpostal.service 2027-06-30 stateless parser sidecar; never touches Postgres, so no After= on it
 
 # No journal:volatile exception: the journal persists since #241 (flush unmasked,
 # 512M cap, infra/journald.conf.d/). The probe reads files under /var/log/journal,
 # so a re-mask shows up as a finding again; so does tests/unit/test_journald_config.py.
-# exe.dev sessions inherit -1000 from exe-init/sshd (docs/HOST-MEMORY.md); the
-# skill runs the apply and dry run under choom -n 0.
-exception session:adj 2027-01-31 platform session lineage; apply and dry run run under choom -n 0
 
 # Liveness: 503 when degraded. Open route; libpostal state doesn't affect it.
 health curl -sf -o /dev/null --max-time 10 http://localhost:8000/api/v2/health
 health curl -sf -o /dev/null --max-time 10 'http://localhost:4400/parse?address=1+Main+St'
+# Public DNS (#482): both health lines above are local, the recovery line is
+# usually a cache hit, and an operator run arrives by a tailnet name, so none
+# would notice tailscaled losing every public name (docs/TAILNET.md, #450).
+# A resolver query: writes nothing, calls nothing paid. Hosts are src/'s.
+health getent ahostsv4 apis.usps.com >/dev/null && getent ahostsv4 addressvalidation.googleapis.com >/dev/null
 # Recovery, not liveness: the app fails open while Postgres is down (step 0,
 # #235). One public address validated twice, both audit rows present, cache
 # hit on the repeat. Exits 1 before any request while Postgres isn't accepting.
@@ -60,15 +65,15 @@ datastore postgres postgresql@16-main address_validator
 backup address-validator-backup.service postgresql@16-main
 # The restarter scan matches the usage docstring ("by hand only through
 # ``systemctl start``"), not a call: the backup starts and restarts nothing.
-exception not-restarter:address-validator-backup.service 2027-01-31 backup_db.py:39 is its usage docstring, not a call; the backup restarts nothing (#240)
-exception database:address_validator_test 2027-01-31 test fixtures only; rebuilt by alembic upgrade head on every test run
-exception database:address_validator_test_rehearsal 2027-01-31 the backup rehearsal's restore target; emptied and reloaded by every test run (#240)
+exception not-restarter:address-validator-backup.service 2027-06-30 backup_db.py:39 is its usage docstring, not a call; the backup restarts nothing (#240)
+exception database:address_validator_test 2027-06-30 test fixtures only; rebuilt by alembic upgrade head on every test run
+exception database:address_validator_test_rehearsal 2027-06-30 the backup rehearsal's restore target; emptied and reloaded by every test run (#240)
 
 # nginx shipped with the exeuntu image (2026-02-18 build), never served a
 # request (empty logs since), and its default site listened on :8000. Purged
 # 2026-10-30 (#319); nginx.service stays masked so a reinstall can't start.
 # Drift from the image: the line stays while the image ships nginx.
-exception purged:nginx 2027-01-31 exeuntu image leftover, never used; default site bound :8000 (#319)
+exception purged:nginx 2027-06-30 exeuntu image leftover, never used; default site bound :8000 (#319)
 
 # Third-party apt origins, maintenance lane. Scoped by pins in
 # /etc/apt/preferences.d/ (policy.md "Two lanes").

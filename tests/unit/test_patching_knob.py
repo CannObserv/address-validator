@@ -96,12 +96,16 @@ def test_the_cadence_is_weekly() -> None:
 
 
 def test_the_window_is_the_owners_and_in_utc() -> None:
-    """Thursday 18:00-21:00 UTC (#272, 2026-11-06): runs are interactive, so the
-    window sits in Pacific working hours (10:00-13:00 PST, 11:00-14:00 PDT).
-    UTC, so DST moves only its Pacific reading. Any other window is a declared
-    temporary one."""
+    """Tuesday 15:15-23:30 UTC (#479; Thu 18:00-21:00 before, #272): the
+    cohort operator's patch day, whose planner takes a window opening at or
+    after 12:00Z and closing by 12:00Z next day. Owner-attended runs sit in
+    Pacific working hours (07:15-15:30 PST, 08:15-16:30 PDT). UTC, so DST
+    moves only its Pacific reading. Any other window is a declared temporary
+    one."""
     windows = [tuple(words) for words in _named("window")]
-    assert windows[0] == ("Thu", "18:00-21:00")
+    assert windows[0] == ("Tue", "15:15-23:30")
+    start, end = _span(windows[0][1])
+    assert _minutes("12:00") <= start < end, "opens before 12:00Z, or wraps past midnight"
     assert set(windows[1:]) == set(TEMPORARY_WINDOWS)
 
 
@@ -325,11 +329,74 @@ def test_the_liveness_probe_and_the_patch_health_check_agree() -> None:
     assert any(url in " ".join(words) for words in _named("health")), url
 
 
+def _on_two_days(hhmm_range: str) -> tuple[int, int]:
+    """Minutes from the start day's midnight; an end before its start runs past
+    midnight (knob.md), so it lands on the second day."""
+    start, end = _span(hhmm_range)
+    return start, end if end > start else end + 24 * 60
+
+
+def _overlaps(window: str, quiet: str) -> bool:
+    """A daily quiet range against a window: the day before's (a wrapping range
+    reaches into the window's day), the window's own, and the next."""
+    lo, hi = _on_two_days(window)
+    q_lo, q_hi = _on_two_days(quiet)
+    return any(q_lo + day < hi and q_hi + day > lo for day in (-24 * 60, 0, 24 * 60))
+
+
 def test_quiet_ranges_never_overlap_a_window() -> None:
-    for window in [_span(words[1]) for words in _named("window")]:
-        for words in _named("quiet"):
-            start, end = _span(words[0])
-            assert end <= window[0] or start >= window[1], (words, window)
+    """The skill refuses any step that overlaps a quiet range, and the cohort's
+    operator doesn't wait one out (#476), so one inside the window would stop a
+    cycle at its first step. Wrap-aware (knob.md: an end before its start runs
+    past midnight)."""
+    for words in _named("window"):
+        for quiet in _named("quiet"):
+            assert not _overlaps(words[1], quiet[0]), (quiet, words)
+
+
+@pytest.mark.parametrize(
+    ("window", "quiet", "overlaps"),
+    [
+        ("15:15-23:30", "13:25-15:15", False),
+        ("15:15-23:30", "02:30-06:15", False),
+        ("15:15-07:25", "02:30-06:15", True),
+        ("23:00-01:00", "23:30-00:30", True),
+        ("23:00-01:00", "00:15-00:45", True),
+        ("01:00-02:00", "23:30-01:30", True),
+        ("01:00-02:00", "23:30-00:30", False),
+        ("12:00-14:00", "13:25-15:15", True),
+    ],
+)
+def test_the_overlap_check_reads_wrapping_ranges(window: str, quiet: str, overlaps: bool) -> None:
+    assert _overlaps(window, quiet) is overlaps
+
+
+PROVIDER_SOURCES = {
+    "usps_client.py": r'^_DEFAULT_API_BASE = "https://([^/"]+)"$',
+    "google_client.py": r'^_VALIDATE_URL = "https://([^/"]+)/',
+}
+VALIDATION_SRC = REPO_ROOT / "src" / "address_validator" / "services" / "validation"
+
+
+def test_a_health_line_resolves_each_providers_public_name() -> None:
+    """#482: tailscaled can lose every public name while tailnet names resolve
+    (docs/TAILNET.md, #450). The other health lines are local and the recovery
+    line is usually a cache hit, so only this one sees it. A resolver query, so
+    safe on every probe (gregoryfoster/skills#423); the hosts are src/'s own."""
+    hosts = []
+    for name, pattern in PROVIDER_SOURCES.items():
+        (host,) = re.findall(pattern, (VALIDATION_SRC / name).read_text(), re.M)
+        hosts.append(host)
+    expected = " && ".join(f"getent ahostsv4 {h} >/dev/null" for h in hosts)
+    assert [expected] == [" ".join(w) for w in _named("health") if w[0] == "getent"]
+
+
+def test_no_session_adj_exception() -> None:
+    """#481: since exe-init's new generation (2026-12-08, #465) a session's chain
+    reads adj 0 below the agent, and an operator run arrives through tailscaled
+    (adj 0), so the exception excepted nothing. If exe.dev reverts, the finding
+    should come back loudly."""
+    assert "session:adj" not in {words[0] for words in _named("exception")}
 
 
 FORBIDDEN_IN_COMMANDS = (
