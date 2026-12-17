@@ -155,7 +155,9 @@ the settled record and the quiet marker: the skill's `references/due.md`.
   three files:** `/etc/address-validator/status-checkin.key`, this copy, and
   `/etc/cannobserv/disk-gc/checkin.key`.
 - **One check-in an hour, one attempt:** a failed check-in leaves co-status's
-  grace (5400 s) to report *has stopped reporting*.
+  grace (5400 s) to report *has stopped reporting*. **No `OnFailure=`**, unlike
+  ours below: a broken run (a missing key copy is 243/CREDENTIALS) reaches
+  nobody until that silence does, about 2.5 h on.
 
 ```bash
 sudo journalctl -u patching-hosts-due.service -n 5   # "checked in <status> (<kind>): HTTP 202"
