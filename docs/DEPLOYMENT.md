@@ -226,7 +226,7 @@ them, what to lose in order, and the SocratiCode launch pins.
 
 ## OS security updates
 
-The image masks the apt timers. Patching is a weekly run, Thursdays 18:00–21:00
+The image masks the apt timers. Patching is a weekly run, Tuesdays 15:15–23:30
 UTC, under the vendored `patching-hosts` skill (GH #311); its knob
 `.skills/patching-hosts` holds the window, datastore, callers, exceptions and the
 recovery check (`infra/patching_recovery_check.py`), pinned by
