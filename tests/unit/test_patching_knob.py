@@ -66,6 +66,25 @@ def _span(hhmm_range: str) -> tuple[int, int]:
     return _minutes(start), _minutes(end)
 
 
+def _on_two_days(hhmm_range: str) -> tuple[int, int]:
+    """Minutes from the start day's midnight; an end before its start runs past
+    midnight (knob.md), so it lands on the second day."""
+    start, end = _span(hhmm_range)
+    return start, end if end > start else end + 24 * 60
+
+
+def _in_window(window: str, lo: int, hi: int) -> bool:
+    """Whether a daily span of minutes [lo, hi) meets a window: the day
+    before's (a wrapping span reaches into the window's day), the window's
+    own, and the next."""
+    w_lo, w_hi = _on_two_days(window)
+    return any(lo + day < w_hi and hi + day > w_lo for day in (-24 * 60, 0, 24 * 60))
+
+
+def _overlaps(window: str, quiet: str) -> bool:
+    return _in_window(window, *_on_two_days(quiet))
+
+
 def test_the_knob_reads_clean() -> None:
     if not READ_KNOB.is_file():
         if socket.gethostname() == HOST:
@@ -163,7 +182,7 @@ def _setting(path: Path, key: str) -> list[str]:
 def test_every_timer_fires_inside_a_quiet_range_and_outside_the_window() -> None:
     """A new timer, or a moved one, that lands in the window goes red here."""
     quiet = [_span(words[0]) for words in _named("quiet") if len(words) == 1]
-    windows = [_span(words[1]) for words in _named("window")]
+    windows = [words[1] for words in _named("window")]
     timers = sorted(t for t in INFRA.glob("*.timer") if t.name not in FREQUENT_PROBES)
     assert timers
     for timer in timers:
@@ -175,8 +194,8 @@ def test_every_timer_fires_inside_a_quiet_range_and_outside_the_window() -> None
             at = _minutes(clock.group(1))
             inside = any(start <= at < end for start, end in quiet)
             assert inside, f"{timer.name} fires outside every quiet range"
-            for start, end in windows:
-                assert not start <= at < end, f"{timer.name} fires inside a window"
+            for window in windows:
+                assert not _in_window(window, at, at + 1), f"{timer.name} fires inside {window}"
 
 
 CANONICAL_GC_TIMER = Path("/usr/local/lib/systemd/system/cannobserv-disk-gc.timer")
@@ -191,7 +210,7 @@ def test_the_canonical_disk_gc_fires_inside_a_quiet_range() -> None:
     if not CANONICAL_GC_TIMER.exists():
         pytest.skip(f"{CANONICAL_GC_TIMER} not installed (maintaining-host-disk)")
     quiet = [_span(words[0]) for words in _named("quiet") if len(words) == 1]
-    windows = [_span(words[1]) for words in _named("window")]
+    windows = [words[1] for words in _named("window")]
     (calendar,) = _setting(CANONICAL_GC_TIMER, "OnCalendar")
     clock = re.search(r"(\d{2}:\d{2})", calendar)
     assert clock, f"OnCalendar={calendar} names no HH:MM"
@@ -201,8 +220,10 @@ def test_the_canonical_disk_gc_fires_inside_a_quiet_range() -> None:
     assert any(lo <= start and last < hi for lo, hi in quiet), (
         f"cannobserv-disk-gc.timer's {start}-{last} min spans no single quiet range"
     )
-    for lo, hi in windows:
-        assert last < lo or start >= hi, "cannobserv-disk-gc.timer fires inside a window"
+    for window in windows:
+        assert not _in_window(window, start, last + 1), (
+            f"cannobserv-disk-gc.timer fires inside {window}"
+        )
 
 
 def test_each_frequent_probe_is_a_timer_with_a_reason() -> None:
@@ -329,21 +350,6 @@ def test_the_liveness_probe_and_the_patch_health_check_agree() -> None:
     assert any(url in " ".join(words) for words in _named("health")), url
 
 
-def _on_two_days(hhmm_range: str) -> tuple[int, int]:
-    """Minutes from the start day's midnight; an end before its start runs past
-    midnight (knob.md), so it lands on the second day."""
-    start, end = _span(hhmm_range)
-    return start, end if end > start else end + 24 * 60
-
-
-def _overlaps(window: str, quiet: str) -> bool:
-    """A daily quiet range against a window: the day before's (a wrapping range
-    reaches into the window's day), the window's own, and the next."""
-    lo, hi = _on_two_days(window)
-    q_lo, q_hi = _on_two_days(quiet)
-    return any(q_lo + day < hi and q_hi + day > lo for day in (-24 * 60, 0, 24 * 60))
-
-
 def test_quiet_ranges_never_overlap_a_window() -> None:
     """The skill refuses any step that overlaps a quiet range, and the cohort's
     operator doesn't wait one out (#476), so one inside the window would stop a
@@ -369,6 +375,13 @@ def test_quiet_ranges_never_overlap_a_window() -> None:
 )
 def test_the_overlap_check_reads_wrapping_ranges(window: str, quiet: str, overlaps: bool) -> None:
     assert _overlaps(window, quiet) is overlaps
+
+
+def test_a_timer_inside_a_wrapping_window_is_seen() -> None:
+    """A dated window may wrap (#478's ran 20:00-02:30): the 02:00 minute is in
+    it, the 02:30 backup's isn't."""
+    assert _in_window("20:00-02:30", _minutes("02:00"), _minutes("02:01"))
+    assert not _in_window("20:00-02:30", _minutes("02:30"), _minutes("02:31"))
 
 
 PROVIDER_SOURCES = {
