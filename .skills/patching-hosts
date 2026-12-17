@@ -48,7 +48,8 @@ health curl -sf -o /dev/null --max-time 10 'http://localhost:4400/parse?address=
 # Public DNS (#482): both health lines above are local, the recovery line is
 # usually a cache hit, and an operator run arrives by a tailnet name, so none
 # would notice tailscaled losing every public name (docs/TAILNET.md, #450).
-# A resolver query: writes nothing, calls nothing paid. Hosts are src/'s.
+# A resolver query: writes nothing, calls nothing paid. Hosts match src/'s
+# clients; tests/unit/test_patching_knob.py pins them.
 health getent ahostsv4 apis.usps.com >/dev/null && getent ahostsv4 addressvalidation.googleapis.com >/dev/null
 # Recovery, not liveness: the app fails open while Postgres is down (step 0,
 # #235). One public address validated twice, both audit rows present, cache
