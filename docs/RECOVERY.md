@@ -79,7 +79,8 @@ A rebuilt host needs these from their owners, not from GCS:
   `address_validator` role's password, `USPS_*`, `NOTIFIER_*`, `AUDIT_*`).
 - `/etc/address-validator/gcp-sa-key.json` (the Google provider and the audit
   archive's identity), `audit-ip-hmac.key` (the archive's HMAC key; see
-  `infra/audit_ip_hmac.py`), `status-checkin.key` (co-status tenant key), and
+  `infra/audit_ip_hmac.py`), `status-checkin.key` (co-status tenant key; also
+  copied to `/etc/patching-hosts/` for the patch-due check, TIMERS.md), and
   `backup-gcs.json` (this backup's key; a fresh one from the GCP owner).
 - The roles: `address_validator` (LOGIN, password matching the DSN) and
   `address_validator_backup` (`scripts/db/setup-backup-role.sql`).
