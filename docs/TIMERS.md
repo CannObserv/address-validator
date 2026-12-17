@@ -144,11 +144,13 @@ in to the co-status monitor the knob's `patch-due` line names, on the
 the settled record and the quiet marker: the skill's `references/due.md`.
 
 - **The skill's units, not ours:** `install-due.sh` renders them into
-  `/etc/systemd/system` from `skills/patching-hosts/assets/due/`, with
-  `ExecStart=` pointing at the main checkout's vendored `patch-due.sh`. So
+  `/etc/systemd/system` from `skills/patching-hosts/assets/due/`. So
   `infra/install-units.sh --check` and `test_patching_knob.py`'s quiet-range
-  test don't see them. After a skills bump, run
-  `sudo bash skills/patching-hosts/scripts/install-due.sh --host address-validator --check`.
+  test don't see them. **Main checkout only:** it pins `ExecStart=` to the
+  physical `patch-due.sh` and `--config` to the knob of the checkout it runs
+  from, so one run from a worktree breaks when the worktree goes. After a
+  skills bump: `cd /home/exedev/address-validator && sudo bash
+  skills/patching-hosts/scripts/install-due.sh --host address-validator --check`.
 - **Key:** `/etc/patching-hosts/status-checkin.key` (root, 0600), due.md's
   default, read through `LoadCredential=`. It's a copy of the tenant key, kept
   separate so it can change on its own later. **A tenant-key rotation updates
