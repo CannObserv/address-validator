@@ -80,6 +80,10 @@ KEY_PATH_ENV = "GOOGLE_APPLICATION_CREDENTIALS"
 OBJECT_SUFFIX = ".dump"
 # Basic-format ISO 8601, UTC: sorts as it reads, and no ':' for a shell to trip on.
 KEY_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
+# The one line a finished run logs. The patching knob's backup object= ERE
+# reads the uploaded object's name from it (#490), and
+# tests/unit/test_patching_knob.py renders this constant: change both together.
+DONE_LOG_FORMAT = "backup %s: %s (%d bytes, sha256 %s, alembic head %s)"
 CONTENT_TYPE = "application/octet-stream"
 
 #: A dump lacking any of these data sections is not a backup of this database.
@@ -474,7 +478,7 @@ def main(
             logger.error("backup failed: %s", exc)
             return fail(1, str(exc), FAULT_FAILED)
     logger.info(
-        "backup %s: %s (%d bytes, sha256 %s, alembic head %s)",
+        DONE_LOG_FORMAT,
         summary["outcome"],
         summary["object"],
         summary["size_bytes"],

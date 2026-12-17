@@ -135,6 +135,38 @@ Runbook:
 - **Known limit:** the probe runs on this VM against localhost. The exe.dev
   proxy path and the tailnet hop to consumers (power-map) are not covered.
 
+**Patch-due check** (#480): hourly at `:00:30`, `patching-hosts-due.timer`
+runs the vendored skill's `patch-due.sh` (`probe.sh --cadence-only`, ~0.05 s),
+and one full reading once a window has closed with no run on record. It checks
+in to the co-status monitor the knob's `patch-due` line names, on the
+`co-address-validator-live` tenant. Faults `missed`, `no-run`, `unreadable`,
+`knob` and `test` alert; `ok` and `due` don't. It never starts a run. Kinds,
+the settled record and the quiet marker: the skill's `references/due.md`.
+
+- **The skill's units, not ours:** `install-due.sh` renders them into
+  `/etc/systemd/system` from `skills/patching-hosts/assets/due/`, with
+  `ExecStart=` pointing at the main checkout's vendored `patch-due.sh`. So
+  `infra/install-units.sh --check` and `test_patching_knob.py`'s quiet-range
+  test don't see them. After a skills bump, run
+  `sudo bash skills/patching-hosts/scripts/install-due.sh --host address-validator --check`.
+- **Key:** `/etc/patching-hosts/status-checkin.key` (root, 0600), due.md's
+  default, read through `LoadCredential=`. It's a copy of the tenant key, kept
+  separate so it can change on its own later. **A tenant-key rotation updates
+  three files:** `/etc/address-validator/status-checkin.key`, this copy, and
+  `/etc/cannobserv/disk-gc/checkin.key`.
+- **One check-in an hour, one attempt:** a failed check-in leaves co-status's
+  grace (5400 s) to report *has stopped reporting*.
+
+```bash
+sudo journalctl -u patching-hosts-due.service -n 5   # "checked in <status> (<kind>): HTTP 202"
+systemctl list-timers patching-hosts-due.timer
+sudo bash skills/patching-hosts/scripts/patch-due.sh --host address-validator --print  # reads, sends nothing
+```
+
+Runbook: `missed` or `no-run` means a window closed with something owed and no
+run: start the patch run (`/patching-hosts`), in a dated window if the next
+weekly one is too far. `unreadable`: read the body, then the journal.
+
 **Failures are reported to the journal and pushed through notifier.** Every
 timer-driven service carries `OnFailure=unit-failure@%n.service`. A failed
 oneshot otherwise only sets `failed` state, which is how #228 went unnoticed.

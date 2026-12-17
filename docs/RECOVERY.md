@@ -67,7 +67,9 @@ client IPs**. #233 hashes IPs only in the Parquet archive. It also holds
   `--into` removes it afterwards; `--download-only` leaves it to you to
   `shred -u`.
 - The patching run's recovery point starts this unit (the knob's `backup` line)
-  rather than writing a second PII dump under `$HOME`.
+  rather than writing a second PII dump under `$HOME`. The line's `object=`
+  takes the dump's name, `<host>/<ts>.dump`, from the run's `backup uploaded:`
+  line, for provisioner's `offnode backup-log` (#490).
 
 ## Step 0 — what no backup holds
 
