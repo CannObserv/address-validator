@@ -1,4 +1,4 @@
-# <bytes> <tokens> <path> — per-file token calibration (#145)
+# <bytes> <tokens> <path> — per-file token calibration (gregoryfoster/skills#145)
 # Written by measure-context.sh --exact; regenerate rather than hand-edit.
 # The offline estimators prefer a file's own last exact measurement to the
 # repo-wide figure in .skills/context-token-ratio, falling back to it for a
@@ -6,17 +6,17 @@
 13649 5994 AGENTS.md
 12326 4715 docs/ARCHITECTURE.md
 12304 4947 docs/DEPENDENCY-POLICY.md
-24989 9968 docs/DEPLOYMENT.md
+24988 9969 docs/DEPLOYMENT.md
 24080 9959 docs/HOST-MEMORY.md
 20330 7896 docs/LOGGING.md
-17269 7064 docs/RECOVERY.md
-13349 5389 docs/SENSITIVE-AREAS-INFRA.md
+17500 7166 docs/RECOVERY.md
+13484 5448 docs/SENSITIVE-AREAS-INFRA.md
 27797 10555 docs/SENSITIVE-AREAS.md
-17201 6706 docs/SKILLS.md
+17200 6707 docs/SKILLS.md
 26168 9637 docs/SOCRATICODE.md
 8725 3818 docs/STYLE.md
-5187 2230 docs/TAILNET.md
-16311 6818 docs/TIMERS.md
+5333 2286 docs/TAILNET.md
+18556 7741 docs/TIMERS.md
 24643 10205 docs/VALIDATION-PROVIDERS.md
 5143 1988 docs/VALIDATION-STATUS.md
 10974 4208 docs/WARNINGS.md
