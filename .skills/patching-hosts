@@ -18,10 +18,10 @@ window Tue 15:15-23:30
 
 # Patch-due check (#480, skills due.md): an hourly root oneshot reads whether a
 # closed window went by with no run and something owed, and checks in to this
-# co-status monitor (tenant co-address-validator-live). It never starts a run.
+# co-status monitor, co-address-validator-patch-due (status#211). It never starts a run.
 # The key is the default /etc/patching-hosts/status-checkin.key, a copy of the
 # tenant key (docs/TIMERS.md); the URL is the default co-status base.
-patch-due 01KZZZZZZZZZZZZZZZZZZZZZZZ
+patch-due 01MA4XAJ00TX24VHJX4HXS6PZF
 
 # Daily 02:30 address-validator-backup (#240; done by 02:45, its timeout),
 # 03:00 audit-archive, 04:00 cache-sweep, 05:15 +30min cannobserv-disk-gc

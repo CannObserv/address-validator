@@ -569,9 +569,9 @@ def test_the_vendored_reader_takes_the_backup_object() -> None:
     assert backup["object"] == BACKUP_OBJECT_ERE
 
 
-# The patch-due check's co-status monitor (#480, skills due.md): the ULID the
-# owner created, on the co-address-validator-live tenant.
-PATCH_DUE_MONITOR = "01KZZZZZZZZZZZZZZZZZZZZZZZ"
+# The patch-due check's co-status monitor (#480, skills due.md):
+# co-address-validator-patch-due, tenant co-address-validator-live (CannObserv/status#211).
+PATCH_DUE_MONITOR = "01MA4XAJ00TX24VHJX4HXS6PZF"
 PATCH_DUE_KEY = "/etc/patching-hosts/status-checkin.key"
 
 
