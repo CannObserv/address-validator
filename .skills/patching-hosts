@@ -16,6 +16,13 @@ cadence weekly
 # probe (run.md).
 window Tue 15:15-23:30
 
+# Patch-due check (#480, skills due.md): an hourly root oneshot reads whether a
+# closed window went by with no run and something owed, and checks in to this
+# co-status monitor, co-address-validator-patch-due (status#211). It never starts a run.
+# The key is the default /etc/patching-hosts/status-checkin.key, a copy of the
+# tenant key (docs/TIMERS.md); the URL is the default co-status base.
+patch-due 01MA4XAJ00TX24VHJX4HXS6PZF
+
 # Daily 02:30 address-validator-backup (#240; done by 02:45, its timeout),
 # 03:00 audit-archive, 04:00 cache-sweep, 05:15 +30min cannobserv-disk-gc
 # (Provisioner's, #326), 06:00 archive-age-check (After=audit-archive).
@@ -63,7 +70,10 @@ recovery /home/exedev/address-validator/.venv/bin/python /home/exedev/address-va
 # starts it and needs that run to succeed, instead of writing its own dump,
 # which would hold PII (audit_log.raw_input, raw client IPs) under $HOME.
 datastore postgres postgresql@16-main address_validator
-backup address-validator-backup.service postgresql@16-main
+# object= (#490): the uploaded dump's name, <host>/<ts>.dump, read from the run's
+# "backup uploaded: gs://..." line (infra/backup_db.py DONE_LOG_FORMAT) for
+# provisioner's offnode backup-log. Not unchanged, not failed: a miss refuses.
+backup address-validator-backup.service postgresql@16-main object=backup[[:space:]]uploaded:[[:space:]]gs://[^/]+/([^[:space:]]+\.dump)
 # The restarter scan matches the usage docstring ("by hand only through
 # ``systemctl start``"), not a call: the backup starts and restarts nothing.
 exception not-restarter:address-validator-backup.service 2027-06-30 backup_db.py:39 is its usage docstring, not a call; the backup restarts nothing (#240)

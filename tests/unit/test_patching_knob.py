@@ -17,6 +17,7 @@ import re
 import shlex
 import socket
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -85,7 +86,8 @@ def _overlaps(window: str, quiet: str) -> bool:
     return _in_window(window, *_on_two_days(quiet))
 
 
-def test_the_knob_reads_clean() -> None:
+def _read_knob() -> dict:
+    """The vendored skill's own reading of the knob, as JSON."""
     if not READ_KNOB.is_file():
         if socket.gethostname() == HOST:
             pytest.fail(f"{READ_KNOB} missing on the host: run bash .skills/doctor.sh")
@@ -96,7 +98,11 @@ def test_the_knob_reads_clean() -> None:
         text=True,
         check=True,
     ).stdout
-    knob = json.loads(out)
+    return json.loads(out)
+
+
+def test_the_knob_reads_clean() -> None:
+    knob = _read_knob()
     assert knob["findings"] == []
     assert knob["report_only"] is False, knob["report_only_reasons"]
     assert knob["class"]["value"] == "production"
@@ -481,9 +487,105 @@ def test_the_datastore_is_the_production_database_only() -> None:
 
 
 def test_the_recovery_point_is_the_nightly_backup() -> None:
-    """recovery-point.sh starts this unit instead of writing its own PII dump (#240)."""
-    assert _named("backup") == [["address-validator-backup.service", "postgresql@16-main"]]
+    """recovery-point.sh starts this unit instead of writing its own PII dump
+    (#240), and names the object it uploaded by the line's ``object=`` (#490)."""
+    assert _named("backup") == [
+        ["address-validator-backup.service", "postgresql@16-main", f"object={BACKUP_OBJECT_ERE}"]
+    ]
     assert (INFRA / "address-validator-backup.service").is_file()
+
+
+# The backup line's object= ERE (#490): one capture group, the uploaded dump's
+# name without its bucket, <host>/<ts>.dump, the form provisioner's
+# offnode backup-log records (CannObserv/provisioner#315).
+BACKUP_OBJECT_ERE = r"backup[[:space:]]uploaded:[[:space:]]gs://[^/]+/([^[:space:]]+\.dump)"
+
+
+def _module_constant(path: Path, name: str) -> str:
+    """A module-level string constant, read without importing the module
+    (backup_db.py pulls in google-cloud; this file stays a pure parse)."""
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == name for t in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{path.name} has no {name}")
+
+
+def _backup_log_line(outcome: str, bucket: str, stamp: str) -> str:
+    """The line a finished backup run puts in its journal, from backup_db.py's
+    own format strings, so a change to them goes red here."""
+    script = INFRA / "backup_db.py"
+    key = f"{HOST}/{stamp}{_module_constant(script, 'OBJECT_SUFFIX')}"
+    message = _module_constant(script, "DONE_LOG_FORMAT") % (
+        outcome,
+        f"gs://{bucket}/{key}",
+        3242305,
+        "0" * 64,
+        "022",
+    )
+    line_format = _module_constant(INFRA / "journal_logging.py", "FORMAT")
+    return line_format % {"levelname": "INFO", "message": message}
+
+
+def _ere_capture(ere: str, line: str) -> str | None:
+    """What the ERE's group captures, as recovery-point.sh reads it: bash's
+    ``[[ =~ ]]``, never a translation to Python's re (no ``[[:space:]]``)."""
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            'if [[ $2 =~ $1 ]]; then printf %s "${BASH_REMATCH[1]}"; else exit 1; fi',
+            "_",
+            ere,
+            line,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def test_the_backup_object_ere_names_the_uploaded_dump() -> None:
+    stamp = datetime(2026, 12, 17, 2, 30, 19, tzinfo=UTC).strftime(
+        _module_constant(INFRA / "backup_db.py", "KEY_TIME_FORMAT")
+    )
+    line = _backup_log_line("uploaded", "some-bucket", stamp)
+    assert _ere_capture(BACKUP_OBJECT_ERE, line) == f"{HOST}/20261217T023019Z.dump"
+
+
+def test_the_backup_object_ere_takes_no_other_outcome() -> None:
+    """``unchanged`` (a same-second retry) and a failure name no new object;
+    a miss records ``object_not_found`` and the bulk refuses, the safe side."""
+    unchanged = _backup_log_line("unchanged", "some-bucket", "20261217T023019Z")
+    assert _ere_capture(BACKUP_OBJECT_ERE, unchanged) is None
+    failed = "ERROR: backup failed: gs://some-bucket/address-validator/x.dump already exists"
+    assert _ere_capture(BACKUP_OBJECT_ERE, failed) is None
+
+
+def test_the_vendored_reader_takes_the_backup_object() -> None:
+    (backup,) = _read_knob()["backup"]
+    assert backup["object"] == BACKUP_OBJECT_ERE
+
+
+# The patch-due check's co-status monitor (#480, skills due.md):
+# co-address-validator-patch-due, tenant co-address-validator-live (CannObserv/status#211).
+PATCH_DUE_MONITOR = "01MA4XAJ00TX24VHJX4HXS6PZF"
+PATCH_DUE_KEY = "/etc/patching-hosts/status-checkin.key"
+
+
+def test_the_patch_due_line_names_the_monitor_only() -> None:
+    """No key file or URL on the line: the key is due.md's default path, a
+    copy of the tenant key (docs/TIMERS.md), and the URL co-status's base."""
+    assert _named("patch-due") == [[PATCH_DUE_MONITOR]]
+
+
+def test_the_patch_due_check_reads_the_default_key() -> None:
+    due = _read_knob()["patch_due"]
+    assert due["monitor"] == PATCH_DUE_MONITOR
+    assert due["key_file"] == PATCH_DUE_KEY
+    assert due["url"] == "http://status:9000/api/v1/monitors"
 
 
 def test_the_services_are_the_app_and_its_docker_sidecar() -> None:
