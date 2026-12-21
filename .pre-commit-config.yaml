@@ -20,7 +20,7 @@ repos:
         types_or: [python, pyi, jupyter, markdown]
         require_serial: true
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         # -x: follow `# shellcheck source=` even when the sourced file isn't
