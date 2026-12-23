@@ -101,6 +101,12 @@ origin deb.nodesource.com follow
 origin pkgs.tailscale.com follow
 hold tailscale tailscale
 
+# Run records (#495): the operator posts each run's record here, as text its
+# approved plan showed. Records only: a session run's caller notices go to each
+# caller's own repo, on approval, not here (owner, 2026-12-23; run.md allows
+# either). Operator runs post none until CannObserv/provisioner#264 settles.
+records CannObserv/address-validator
+
 # Synchronous callers, told before a restart (window, outage, what they get).
 caller CannObserv/power-map
 caller CannObserv/wslcb-licensing-tracker

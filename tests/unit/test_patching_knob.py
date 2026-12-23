@@ -616,6 +616,13 @@ def test_the_vendored_reader_takes_the_report_line() -> None:
     assert report["at"] == REPORT_AT
 
 
+def test_run_records_go_to_this_repo() -> None:
+    """#495: the operator posts each run's record here. Caller notices don't
+    follow it: a session run posts them to each caller's own repo (owner,
+    2026-12-23), as the knob's comment says."""
+    assert _named("records") == [["CannObserv/address-validator"]]
+
+
 def test_the_services_are_the_app_and_its_docker_sidecar() -> None:
     assert _named("service") == [["address-validator.service"], ["libpostal.service"]]
 
