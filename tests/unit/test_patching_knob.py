@@ -588,6 +588,34 @@ def test_the_patch_due_check_reads_the_default_key() -> None:
     assert due["url"] == "http://status:9000/api/v1/monitors"
 
 
+# The daily report to the cohort's inventory service (#495, skills report.md).
+# The cohort planner reads it at its launch, and plans no host without one.
+REPORT_URL = "http://provisioner:9000"
+REPORT_KEY = "/etc/patching-hosts/inventory-key"
+REPORT_AT = "11:40"
+PLANNER_LAUNCH = "12:00"
+# Timer delay (5 min) plus the unit's TimeoutStartSec= (15 min), per report.md.
+REPORT_LEAD_MINUTES = 20
+
+
+def test_the_report_line_names_this_vm() -> None:
+    """The VM name is exe.dev's, the one the inventory key was minted for. The
+    URL is the tailnet's short service name: no tailnet domain in a public repo."""
+    assert _named("report") == [[HOST, REPORT_URL, REPORT_KEY, "at", REPORT_AT]]
+
+
+def test_the_report_lands_before_the_planner_launches() -> None:
+    assert _minutes(REPORT_AT) + REPORT_LEAD_MINUTES <= _minutes(PLANNER_LAUNCH)
+
+
+def test_the_vendored_reader_takes_the_report_line() -> None:
+    report = _read_knob()["report"]
+    assert report["vm"] == HOST
+    assert report["url"] == REPORT_URL
+    assert report["key_file"] == REPORT_KEY
+    assert report["at"] == REPORT_AT
+
+
 def test_the_services_are_the_app_and_its_docker_sidecar() -> None:
     assert _named("service") == [["address-validator.service"], ["libpostal.service"]]
 

@@ -23,6 +23,13 @@ window Tue 15:15-23:30
 # tenant key (docs/TIMERS.md); the URL is the default co-status base.
 patch-due 01MA4XAJ00TX24VHJX4HXS6PZF
 
+# Daily report (#495, skills report.md): a root oneshot sends this host's pending
+# set to the cohort's inventory service. The operator's planner plans no host
+# whose newest reading is over 36 h old. At 11:40, 20 min before its 12:00Z
+# launch: 5 min of timer delay plus the unit's 15 min limit. The key is the
+# owner's, minted for this VM name (docs/TIMERS.md).
+report address-validator http://provisioner:9000 /etc/patching-hosts/inventory-key at 11:40
+
 # Daily 02:30 address-validator-backup (#240; done by 02:45, its timeout),
 # 03:00 audit-archive, 04:00 cache-sweep, 05:15 +30min cannobserv-disk-gc
 # (Provisioner's, #326), 06:00 archive-age-check (After=audit-archive).
