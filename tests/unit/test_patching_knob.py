@@ -605,7 +605,9 @@ def test_the_report_line_names_this_vm() -> None:
 
 
 def test_the_report_lands_before_the_planner_launches() -> None:
-    assert _minutes(REPORT_AT) + REPORT_LEAD_MINUTES <= _minutes(PLANNER_LAUNCH)
+    """Read from the knob, so a time moved there without its lead goes red."""
+    ((*_, at),) = _named("report")
+    assert _minutes(at) + REPORT_LEAD_MINUTES <= _minutes(PLANNER_LAUNCH)
 
 
 def test_the_vendored_reader_takes_the_report_line() -> None:
