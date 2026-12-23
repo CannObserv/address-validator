@@ -180,7 +180,8 @@ newest reading is over 36 h old. Fields and exit codes: the skill's
 `references/report.md`.
 
 - **The skill's units, not ours,** the same as patch-due's: main checkout only,
-  and after a skills bump `cd /home/exedev/address-validator && sudo bash
+  and after a skills bump **or a change to the `report` line** (the timer keeps
+  its old time until a re-install) `cd /home/exedev/address-validator && sudo bash
   skills/patching-hosts/scripts/install-report.sh --host address-validator --check`
   (exit 1: re-run without `--check`). **Root runs the checkout's scripts daily:**
   keep the checkout writable by its owner alone. #485 moves units off it.
