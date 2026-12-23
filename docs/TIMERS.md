@@ -171,6 +171,43 @@ Runbook: `missed` or `no-run` means a window closed with something owed and no
 run: start the patch run (`/patching-hosts`), in a dated window if the next
 weekly one is too far. `unreadable`: read the body, then the journal.
 
+**Daily patching report** (#495): 11:40 UTC, up to 5 min late,
+`patching-hosts-report.timer` runs the vendored skill's `report.sh` as root and
+sends one reading (pending packages, image, kernel, Tailscale, runtimes; no
+findings, no address data) to the cohort's inventory service, the knob's
+`report` line. The operator's planner launches at 12:00Z and plans no host whose
+newest reading is over 36 h old. Fields and exit codes: the skill's
+`references/report.md`.
+
+- **The skill's units, not ours,** the same as patch-due's: main checkout only,
+  and after a skills bump **or a change to the `report` line** (the timer keeps
+  its old time until a re-install) `cd /home/exedev/address-validator && sudo bash
+  skills/patching-hosts/scripts/install-report.sh --host address-validator --check`
+  (exit 1: re-run without `--check`). **Root runs the checkout's scripts daily:**
+  keep the checkout writable by its owner alone. #485 moves units off it.
+- **Key:** `/etc/patching-hosts/inventory-key` (root, 0600), read through
+  `LoadCredential=`. Minted by the inventory service for this VM name, so it's
+  not a co-status key. **Rotation** is the operator's, from provisioner's side:
+  a second key is minted and installed over this one, one hand push proves it,
+  then the first is revoked.
+- **A quiet reading counts as a run.** With nothing pending and no reboot due, it
+  writes `/var/lib/patching-hosts-report/quiet-reading`, which the cadence check
+  and patch-due count as the last run. So a quiet week with no run pages nothing,
+  by design.
+- **No `OnFailure=`:** a failed push reaches nobody here. The unit reads `failed`,
+  and after 36 h the planner leaves this host out. Provisioner's patch status
+  reports the missed window a day after it closes.
+
+```bash
+sudo journalctl -u patching-hosts-report.service -n 20   # the service's answer: 201, or 200 for the same bytes again
+systemctl list-timers patching-hosts-report.timer
+sudo systemctl start patching-hosts-report.service       # one push by hand
+sudo bash skills/patching-hosts/scripts/report.sh --host address-validator --print   # reads, sends nothing
+```
+
+Runbook: 401 is an unknown or revoked key, 403 a key minted for another VM, 422 a
+field the service refused (all exit 3); exit 4 is the service or the tailnet hop ([TAILNET.md](TAILNET.md)).
+
 **Failures are reported to the journal and pushed through notifier.** Every
 timer-driven service carries `OnFailure=unit-failure@%n.service`. A failed
 oneshot otherwise only sets `failed` state, which is how #228 went unnoticed.

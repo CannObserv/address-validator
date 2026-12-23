@@ -1,7 +1,9 @@
 # Tailnet
 
 How this host reaches the sibling [notifier](https://github.com/CannObserv/notifier)
-service (#232) and [co-status](https://github.com/CannObserv/status) (#255). exe.dev VMs share no private network, and
+service (#232), [co-status](https://github.com/CannObserv/status) (#255) and the
+cohort's inventory service (#495), and how the cohort's patch operator reaches
+this host (#495). exe.dev VMs share no private network, and
 `https://notifier.exe.xyz` stops at the exe.dev login gate. The
 `cannobserv.org.github` tailnet is the only route. Notifier's own view of the
 tailnet is in its `docs/reference/tailscale.md`.
@@ -12,7 +14,7 @@ tailnet is in its `docs/reference/tailscale.md`.
 |---|---|
 | Node | `address-validator`, `100.75.8.39`, MagicDNS `address-validator.taild0fb76.ts.net` |
 | Tag | `tag:address-validator`: tagged, **non-ephemeral**, key expiry disabled |
-| ACL | `tag:address-validator → tag:notifier:9000` (unit-failure dispatch, #232) and `→ tag:status:9000` (co-status liveness check-in, #255). `:9001` (notifier and co-status dev) is dropped |
+| ACL | `tag:address-validator → tag:notifier:9000` (unit-failure dispatch, #232), `→ tag:status:9000` (co-status liveness check-in, #255) and `→ tag:provisioner:9000` (daily patching report, #495). SSH in: `tag:co-fleet-operator` only, as `exedev`, plus its `tcp:22` ([below](#tailscale-ssh)). `:9001` (notifier and co-status dev) is dropped |
 | Joined | 2026-09-29, Tailscale 1.102.4 from the official apt repo. Upgrades arrive with OS patching (`unattended-upgrade`), so read the live version with `tailscale version`: 1.104.7 since 2026-11-13 (1.104.2 on 2026-10-23 was TS-2026-013, #345) |
 | DNS | MagicDNS owns `/etc/resolv.conf` (operator decision): every outbound name, USPS and Google included, resolves through `tailscaled`. The `systemd-resolved` `resolvconf` shim is diverted so a restart can't leave it with no upstream (#450, [DNS triage](#dns-triage)) |
 
@@ -25,11 +27,33 @@ page-allocation-failure casualty. See [HOST-MEMORY.md](HOST-MEMORY.md).
 tailscale status                        # notifier listed
 curl -s http://notifier:9000/health     # "environment": "production"
 curl -s http://status:9000/health       # "environment": "production"
+curl -s http://provisioner:9000/health  # "status":"ok"
 ```
 
 A missing ACL rule looks like DNS failure (`Could not resolve host: notifier`),
-not like a refused connection: without the rule, notifier (or status) is absent
-from this node's netmap.
+not like a refused connection: without the rule, that host is absent from this
+node's netmap.
+
+## Tailscale SSH
+
+On for one user (#495): the cohort's patch operator, a VM that exists only while
+a cycle runs, tagged `tag:co-fleet-operator`. It joins after the owner approves
+the day's plan, runs each step as `exedev` with `sudo -n`, and is deleted after.
+It takes only port 22 on the tailnet address: exe.dev's own SSH is separate, and
+is how everyone else gets in.
+
+```bash
+tailscale debug prefs | grep RunSSH         # true
+sudo tailscale debug netmap | jq .SSHPolicy # the rule, only while an operator VM is joined
+sudo tailscale set --ssh                    # on
+sudo tailscale set --ssh=false              # off: operator cycles stop here, nothing else does
+```
+
+- **Between cycles the policy is empty,** and `tailscale status` may warn that
+  nobody can get in. That's expected: a rule reaches this node only while a node
+  with its source tag is joined. So only a cycle proves the grant.
+- **Commands are logged here,** arguments included, in tailscaled's journal. Never
+  put a secret in one: send it on stdin.
 
 ## DNS triage
 
