@@ -82,6 +82,8 @@ A rebuilt host needs these from their owners, not from GCS:
   `infra/audit_ip_hmac.py`), `status-checkin.key` (co-status tenant key; also
   copied to `/etc/patching-hosts/` for the patch-due check, TIMERS.md), and
   `backup-gcs.json` (this backup's key; a fresh one from the GCP owner).
+- `/etc/patching-hosts/inventory-key` (the daily patching report, TIMERS.md):
+  provisioner mints a fresh one for this VM name and revokes the old.
 - The roles: `address_validator` (LOGIN, password matching the DSN) and
   `address_validator_backup` (`scripts/db/setup-backup-role.sql`).
 - The repo `.env` (GitHub PATs), and the tailnet node ([TAILNET.md](TAILNET.md)).
