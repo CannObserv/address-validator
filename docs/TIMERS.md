@@ -205,8 +205,8 @@ sudo systemctl start patching-hosts-report.service       # one push by hand
 sudo bash skills/patching-hosts/scripts/report.sh --host address-validator --print   # reads, sends nothing
 ```
 
-Runbook: 401 is a wrong or revoked key, 422 a field the service refused (both exit
-3); exit 4 is the service or the tailnet hop ([TAILNET.md](TAILNET.md)).
+Runbook: 401 is an unknown or revoked key, 403 a key minted for another VM, 422 a
+field the service refused (all exit 3); exit 4 is the service or the tailnet hop ([TAILNET.md](TAILNET.md)).
 
 **Failures are reported to the journal and pushed through notifier.** Every
 timer-driven service carries `OnFailure=unit-failure@%n.service`. A failed
