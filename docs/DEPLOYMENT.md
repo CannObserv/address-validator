@@ -111,19 +111,13 @@ doctor: dangling symlinks detected — initializing submodules...
 
 Cost: **~2 s** and ~6.6 MiB per worktree (two shallow submodule clones).
 
-Two consequences worth knowing:
-
-- **It self-heals on the main paths.** The Phase 1 preflight of every
-  `reviewing-*` / `shipping-*` skill invokes the doctor, so a worktree that
-  reaches a review or a ship repairs itself. The gap this bootstrap closes is
-  only the window *before* that first preflight — where the visible symptom is
-  `tests/unit/test_socraticode_prefetch_sync.py` failing on a dangling hook.
-  Those two failures are a **canary, not noise**: they mean the vendored skills
-  in that worktree are unreachable too.
-- **It makes `--force` mandatory on destroy.** Initialized submodules are what
-  `git worktree remove` refuses to act on, so use
-  `worktree-destroy.sh <branch> --force` afterwards — already the norm for any
-  worktree that has been through a review.
+**It self-heals on the main paths.** The Phase 1 preflight of every
+`reviewing-*` / `shipping-*` skill invokes the doctor, so a worktree that
+reaches a review or a ship repairs itself. The gap this bootstrap closes is
+only the window *before* that first preflight — where the visible symptom is
+`tests/unit/test_socraticode_prefetch_sync.py` failing on a dangling hook.
+Those two failures are a **canary, not noise**: they mean the vendored skills
+in that worktree are unreachable too.
 
 ### Why `none` and not `link` (GH #201 — settled, do not re-litigate)
 
@@ -301,7 +295,7 @@ PYTHONPATH=src uv run uvicorn address_validator.main:app --host 0.0.0.0 --port 8
 
 **Destroy flags.** `worktree-destroy.sh` finds the worktree **by branch** via the git registry, so any directory layout resolves — including the harness's `.claude/worktrees/agent-<id>/`, where branch and directory leaf differ. Preview any destroy with `--dry-run`: it prints the resolved path, base ref, merge verdict, lock state and removal command, exits with the code the real run would return, and changes nothing. `--unlock` is for one case only — a destroy that actually *reports* a held lock, meaning the owning agent is still running or died without releasing; check which before overriding, and note `--force` is not the remedy (git wants `-f -f` for a lock). The script also refuses to destroy the worktree it is being run from, so `cd` to the main checkout first.
 
-**Worktrees that have had `.skills/doctor.sh` run in them need `worktree-destroy.sh <branch> --force`.** The doctor heals dangling vendor symlinks by running `git submodule update --init`, and git refuses to remove a worktree containing checked-out submodules (`fatal: working trees containing submodules cannot be moved or removed`). The `/reviewing-code` preflight invokes the doctor automatically, so any worktree that has been through a code review is in this state. Note `--force` also bypasses git's dirty-tree check — commit or stash first. The Claude Code harness creates its own worktrees at `.claude/worktrees/` when an Agent runs with `isolation: "worktree"` — that is harness-owned state and outside this convention; leave it alone.
+**`--force` discards uncommitted work; a routine destroy never needs it.** git won't remove a worktree with checked-out submodules (what the doctor leaves) unless forced, so the script forces it itself, but only after finding no uncommitted changes, unpushed submodule commits or submodule stashes (gregoryfoster/skills#763). Otherwise it exits 2 and lists them: commit, push or revert those first. `--force` skips that check, so pass it only to throw the listed work away on purpose. The Claude Code harness creates its own worktrees at `.claude/worktrees/` when an Agent runs with `isolation: "worktree"` — that is harness-owned state and outside this convention; leave it alone.
 
 ## Merge mode: `pr` (#426)
 
@@ -311,7 +305,7 @@ PYTHONPATH=src uv run uvicorn address_validator.main:app --host 0.0.0.0 --port 8
 - **Gate attestation** (#427): `.skills/attest-local-gate` is `on`, so `push.sh` refuses an unclean or failing tree and posts `gate/local` = `success` on the pushed head. `gh` has no login here: export `GH_TOKEN` first, or it prints `ATTESTATION NOT POSTED`. It is evidence, never a required check, and never posted by hand.
 - **CI** (#470, `ci.yml`): `gate` (pre-commit + vitest) always; `test` (Postgres, full suite) skips on an attested head, else always runs (merge commits, bot/fork PRs, dispatch, daily schedule). Host-only tests skip on the runner, so green never vouches for them. Guards: `tests/ci/test_gate_workflow.py`, `test_ci_attestation.py`. The PAT can't dispatch it (403).
 - **Merge**: `.skills/pr_merge` is `on-green` (#470): the PR pass merges once CI is green. Merge commit only. Ruleset `27848845` on `main` refuses direct pushes, force pushes and deletion, with no bypass, and allows only the `merge` method.
-- **Post-merge pass** ("ship it" again): `git switch main && git pull --ff-only` in the main checkout. **The pull is the deploy**: the unit, infra oneshots and the API all run from this checkout. Then the [Deploy row](#unit-file-and-code-must-move-together) as needed (restart outside `.skills/patching-hosts`' `quiet` ranges; re-read `date -u` first), then `worktree-destroy.sh <branch> --force`.
+- **Post-merge pass** ("ship it" again): `git switch main && git pull --ff-only` in the main checkout. **The pull is the deploy**: the unit, infra oneshots and the API all run from this checkout. Then the [Deploy row](#unit-file-and-code-must-move-together) as needed (restart outside `.skills/patching-hosts`' `quiet` ranges; re-read `date -u` first), then `worktree-destroy.sh <branch>`.
 - **Skills refresh hook**: on `main` in the main checkout, opens or updates one `skills/submodule-refresh` PR per UTC day instead of pushing; someone merges it. Worktree sessions never refresh.
 - **`context-cadence.yml`** renders per mode: after any knob change, re-run `install-cadence.sh` and land the diff in its own PR (`doc-check.sh` flags it). In `pr` mode each run appends to one standing `context/weekly-measurement` PR and approves its held CI (`start-checks`); someone merges it. It needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (owner-only; the PAT gets 403), or the run fails with its row left on the branch. A `pr` run dispatched on any branch but `main` stops before measuring (gregoryfoster/skills#683).
 

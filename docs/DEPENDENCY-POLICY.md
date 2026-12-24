@@ -141,13 +141,13 @@ gh pr checks $N --watch --fail-fast         # CI (#470): a bot's PR always runs 
 # 4. Merge exactly the head that was gated, with nothing rewritten under it.
 test -z "$(git status --porcelain)"
 gh pr merge $N --merge --match-head-commit "$SHA"
-# 5. Destroy refuses the worktree it runs from; the doctor ran, so --force.
+# 5. Destroy refuses the worktree it runs from.
 cd "$MAIN"
 git fetch origin   # destroy checks $BR against origin/main, which doesn't hold the merge yet
-bash .claude/skills/using-git-worktrees/scripts/worktree-destroy.sh "$BR" --force
+bash .claude/skills/using-git-worktrees/scripts/worktree-destroy.sh "$BR"
 ```
 
-**A red gate leaves its worktree**, with `$BR` checked out, and a re-run then dies at `git fetch origin "+$BR:$BR"` ("refusing to fetch into branch … checked out"). Read the failure there first, then, from the main checkout: `bash .claude/skills/using-git-worktrees/scripts/worktree-destroy.sh "$BR" --force --descoped "red gate at <sha>"`.
+**A red gate leaves its worktree**, with `$BR` checked out, and a re-run then dies at `git fetch origin "+$BR:$BR"` ("refusing to fetch into branch … checked out"). Read the failure there first, then, from the main checkout: `bash .claude/skills/using-git-worktrees/scripts/worktree-destroy.sh "$BR" --descoped "red gate at <sha>"`. If it refuses (exit 2), read the files it lists: pre-commit hooks fix files in place, so a red gate can leave edits. Add `--force`, which discards them, only when they are just hook fixes.
 
 Three cases the first batch hit (#384):
 
@@ -163,4 +163,4 @@ Then, by what the PR touched:
 
 A bump whose hooks or tests go red isn't landed by pinning it back: report it, and fix forward on a branch of its own. A major is checked against the `>=X.Y,<X+1` form above before merging.
 
-**The trade-off:** every PR costs a pre-ship session. A `pull_request` workflow running ruff and pytest would let each bump gate itself and cut a landing to a review. Weigh it with `auditing-ci-cost` before the bot's volume grows.
+**The trade-off:** every PR costs a pre-ship session, though CI has gated each bump since #470. The local gate still adds `uv audit` and the host-only tests, which skip on the runner. Dropping the local gate would cut a landing to a review: weigh that before the bot's volume grows.
