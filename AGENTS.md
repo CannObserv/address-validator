@@ -96,7 +96,7 @@ Single-VM dev+prod model ([exe.dev](https://exe.dev)):
 - All development in `.worktrees/<branch-slug>/` via the `using-git-worktrees` scripts (never `git worktree remove`), landed by GitHub PR (`.skills/merge_mode` `pr`); the main checkout only pulls, which deploys
 - New worktree bootstrap: `uv sync` **and** `bash .skills/doctor.sh` (~2 s) — no `.venv` is linked in (`.skills/worktree_venv=none`: under the `link` default a worktree's `uv sync` *prunes* the port-8000 service's venv), and every vendored skill/hook symlink dangles until the doctor initializes submodules ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
 - Dev server: from the worktree root, `PYTHONPATH=src` + `--log-config` both mandatory (boot fails without)
-- A worktree that has run `doctor.sh` needs `worktree-destroy.sh <branch> --force`; full worktree + dev-server reference → [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- Full worktree + dev-server reference → [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Environment
 

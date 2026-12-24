@@ -18,7 +18,7 @@
 # entry named nowhere gets advice about everything but itself on a hit.
 # Upstream checks nothing about advice (gregoryfoster/skills#284). One entry is
 # exempt (_UNROUTED in the test): .github/workflows/ — no doc inventories it;
-# its one workflow (context-cadence.yml) documents itself.
+# each workflow documents itself.
 
 # --- Policy file + README: contract, auth, commands, ops, agent plumbing ---
 AGENTS.md: "Key conventions", "Authentication", "Sensitive areas" — API contract, open routes, CORS, middleware order, the SSoT vocabularies and schema mirror (models.py, auth.py, main.py, core/, db/tables.py, alembic/)
