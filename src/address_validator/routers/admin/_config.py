@@ -49,6 +49,11 @@ CANDIDATE_STATUS_META: dict[str, dict[str, str]] = {
 templates.env.globals["cs_meta"] = CANDIDATE_STATUS_META
 
 
+# The filtered lists answer one URL with a fragment (HX-Request) or a whole page.
+# Without this a browser can show its cached fragment, bare, on Back (#500).
+HX_VARY = {"Vary": "HX-Request"}
+
+
 def page_url(request: Request, page: int) -> str:
     """Return a pagination href: the request's own query string with ``page`` replaced.
 

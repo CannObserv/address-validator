@@ -1,37 +1,37 @@
 {% extends "admin/base.html" %}
 {% block title %}Candidate Detail{% endblock %}
 {% block content %}
-<div class="mb-4"><a href="/admin/candidates/" class="text-sm text-co-purple hover:underline">&larr; Back to candidates</a></div>
+<div class="mb-4"><a href="/admin/candidates/" class="text-sm text-co-purple dark:text-co-purple-100 hover:underline">&larr; Back to candidates</a></div>
 
 <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">Candidate Group</h1>
 <p class="font-mono text-sm text-gray-700 dark:text-gray-300 mb-6 break-all">{{ group.raw_address }}</p>
 
 <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 mb-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-    <div><div class="text-xs text-gray-500 uppercase mb-1">Status</div>{% include "admin/candidates/_status.html" %}</div>
-    <div><div class="text-xs text-gray-500 uppercase mb-1">Submissions</div>{{ group.count }}</div>
-    <div><div class="text-xs text-gray-500 uppercase mb-1">Failure Types</div>{{ (group.failure_types or []) | join(", ") }}</div>
-    <div><div class="text-xs text-gray-500 uppercase mb-1">Last Seen</div>{{ group.last_seen.strftime('%Y-%m-%d %H:%M') if group.last_seen else '—' }}</div>
+    <div><div class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">Status</div>{% include "admin/candidates/_status.html" %}</div>
+    <div><div class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">Submissions</div>{{ group.count }}</div>
+    <div><div class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">Failure Types</div>{{ (group.failure_types or []) | join(", ") }}</div>
+    <div><div class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">Last Seen</div>{{ group.last_seen.strftime('%Y-%m-%d %H:%M') if group.last_seen else '—' }}</div>
 </div>
 
 <div class="mb-6">
-    <div class="text-xs text-gray-500 uppercase mb-2">Notes</div>
+    <div class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-2">Notes</div>
     {% include "admin/candidates/_notes.html" %}
 </div>
 
 <div class="mb-6">
-    <div class="text-xs text-gray-500 uppercase mb-2">Batches</div>
+    <div class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-2">Batches</div>
     <div class="flex flex-wrap gap-2 items-center mb-2">
         {% for slug in (group.batch_slugs or []) %}
         <span class="inline-flex items-center bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs rounded px-2 py-0.5">
-            <a href="/admin/batches/{{ slug }}" class="hover:underline">{{ slug }}</a>
+            <a href="/admin/batches/{{ slug }}" class="inline-flex items-center min-h-[24px] min-w-[24px] hover:underline">{{ slug }}</a>
             <form method="post" action="/admin/candidates/{{ group.raw_hash }}/batches/{{ slug }}/unassign" class="ml-2 inline">
-                <button class="text-xs text-red-600 hover:text-red-800" title="Remove from this batch">&times;</button>
+                <button class="inline-flex items-center justify-center min-h-[24px] min-w-[24px] text-xs text-red-700 dark:text-red-300 hover:text-red-800 dark:hover:text-red-200" aria-label="Remove from batch {{ slug }}">&times;</button>
             </form>
         </span>
-        {% else %}<span class="text-gray-400 text-xs">not assigned to any batch</span>{% endfor %}
+        {% else %}<span class="text-gray-600 dark:text-gray-400 text-xs">not assigned to any batch</span>{% endfor %}
     </div>
     <form method="post" action="/admin/candidates/{{ group.raw_hash }}/batches" class="flex gap-2 items-center">
-        <select name="batch_id" required class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm">
+        <select name="batch_id" aria-label="Batch to assign" required class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm">
             <option value="">Assign to batch…</option>
             {% for b in assignable_batches %}
             <option value="{{ b.id }}">{{ b.slug }} ({{ b.status }})</option>
@@ -46,30 +46,30 @@
     {% for s in submissions %}
     <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-3 text-sm">
         <div class="flex items-center gap-3 mb-2 flex-wrap">
-            <span class="text-xs text-gray-500">#{{ s.id }}</span>
-            <span class="text-xs text-gray-500">{{ s.created_at.strftime('%Y-%m-%d %H:%M') if s.created_at else '' }}</span>
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300" title="{{ s.failure_reason or '' }}">{{ s.failure_type }}</span>
-            <span class="text-xs text-gray-500">status: {{ s.status }}</span>
-            {% if s.endpoint %}<span class="text-xs text-gray-500">endpoint: <span class="font-mono">{{ s.endpoint }}</span></span>{% endif %}
-            {% if s.api_version %}<span class="text-xs text-gray-500">v{{ s.api_version }}</span>{% endif %}
-            {% if s.provider %}<span class="text-xs text-gray-500">provider: {{ s.provider }}</span>{% endif %}
+            <span class="text-xs text-gray-500 dark:text-gray-400">#{{ s.id }}</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ s.created_at.strftime('%Y-%m-%d %H:%M') if s.created_at else '' }}</span>
+            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ s.failure_type }}</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">status: {{ s.status }}</span>
+            {% if s.endpoint %}<span class="text-xs text-gray-500 dark:text-gray-400">endpoint: <span class="font-mono">{{ s.endpoint }}</span></span>{% endif %}
+            {% if s.api_version %}<span class="text-xs text-gray-500 dark:text-gray-400">v{{ s.api_version }}</span>{% endif %}
+            {% if s.provider %}<span class="text-xs text-gray-500 dark:text-gray-400">provider: {{ s.provider }}</span>{% endif %}
         </div>
         {% if s.failure_reason %}
         <div class="text-xs text-gray-600 dark:text-gray-400 mb-2 italic">{{ s.failure_reason }}</div>
         {% endif %}
         <details class="text-xs">
-            <summary class="cursor-pointer text-co-purple">parsed_tokens</summary>
+            <summary class="cursor-pointer text-co-purple dark:text-co-purple-100">parsed_tokens</summary>
             <pre class="mt-2 p-2 bg-gray-50 dark:bg-gray-900 rounded overflow-x-auto">{{ s.parsed_tokens | tojson(indent=2) }}</pre>
         </details>
         {% if s.recovered_components %}
         <details class="text-xs mt-2">
-            <summary class="cursor-pointer text-co-purple">recovered_components</summary>
+            <summary class="cursor-pointer text-co-purple dark:text-co-purple-100">recovered_components</summary>
             <pre class="mt-2 p-2 bg-gray-50 dark:bg-gray-900 rounded overflow-x-auto">{{ s.recovered_components | tojson(indent=2) }}</pre>
         </details>
         {% endif %}
     </div>
     {% else %}
-    <div class="text-sm text-gray-400">No submissions.</div>
+    <div class="text-sm text-gray-600 dark:text-gray-400">No submissions.</div>
     {% endfor %}
 </div>
 {% endblock %}

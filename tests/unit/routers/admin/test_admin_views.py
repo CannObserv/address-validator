@@ -123,7 +123,7 @@ def test_admin_provider_detail_404_for_unknown(client: TestClient, admin_headers
     assert response.status_code == 404
 
 
-# --- hx-boost navigation must return full pages, not partials (#45) ---
+# --- Boosted navigation (tabs open since before #500) gets full pages, not partials (#45) ---
 
 
 def test_audit_htmx_boosted_returns_full_page(client: TestClient, admin_headers: dict) -> None:
@@ -259,29 +259,24 @@ def test_audit_list_renders_window_select(client: TestClient, admin_headers: dic
     assert 'name="raw_input_days"' in response.text
 
 
-def test_audit_clear_link_overrides_hx_target(client: TestClient, admin_headers: dict) -> None:
-    """Clear link must set hx-target=body to avoid inheriting the form's #audit-results target."""
+def test_audit_filter_form_targets_results(client: TestClient, admin_headers: dict) -> None:
+    """The filter swaps the results region only."""
     response = client.get("/admin/audit/", headers=admin_headers)
     html = response.text
-    # Find the Clear link — it should target body, not inherit #audit-results from the form
-    assert 'hx-target="body"' in html
-    # Verify the form still targets the partial swap container
     assert 'hx-target="#audit-results"' in html
 
 
-def test_endpoint_clear_link_overrides_hx_target(client: TestClient, admin_headers: dict) -> None:
-    """Clear link must set hx-target=body to avoid inheriting the form's #audit-results target."""
+def test_endpoint_filter_form_targets_results(client: TestClient, admin_headers: dict) -> None:
+    """The filter swaps the results region only."""
     response = client.get("/admin/endpoints/parse", headers=admin_headers)
     html = response.text
-    assert 'hx-target="body"' in html
     assert 'hx-target="#audit-results"' in html
 
 
-def test_provider_clear_link_overrides_hx_target(client: TestClient, admin_headers: dict) -> None:
-    """Clear link must set hx-target=body to avoid inheriting the form's #audit-results target."""
+def test_provider_filter_form_targets_results(client: TestClient, admin_headers: dict) -> None:
+    """The filter swaps the results region only."""
     response = client.get("/admin/providers/usps", headers=admin_headers)
     html = response.text
-    assert 'hx-target="body"' in html
     assert 'hx-target="#audit-results"' in html
 
 
@@ -536,10 +531,10 @@ def test_endpoint_table_has_no_result_column_header(
     assert "Result" not in response.text
 
 
-def test_provider_result_column_shows_symbol_and_sronly_text(
+def test_provider_result_column_shows_symbol_and_label(
     client: TestClient, admin_headers: dict
 ) -> None:
-    """Provider audit rows show a shape symbol and sr-only text for validation_status."""
+    """Provider audit rows show a shape symbol and its label for validation_status."""
     mock_rows = AsyncMock(
         return_value=(
             [
@@ -564,13 +559,11 @@ def test_provider_result_column_shows_symbol_and_sronly_text(
         response = client.get("/admin/providers/usps", headers=admin_headers)
     assert response.status_code == 200
     html = response.text
-    # sr-only label text present
-    assert 'class="sr-only"' in html
-    assert "Confirmed" in html
+    # The label is visible text: a title tooltip needs a mouse (#500)
+    assert "<span>Confirmed</span>" in html
+    assert 'title="Confirmed"' not in html
     # Green checkmark symbol via vs_meta
     assert "\u2713" in html
-    # Title tooltip with human label
-    assert 'title="Confirmed"' in html
 
 
 def test_provider_result_column_colspan_nine_on_empty(
@@ -816,7 +809,7 @@ def test_audit_filter_form_targets_results_container(
 
 
 def test_audit_full_page_pagination_keeps_filters(client: TestClient, admin_headers: dict) -> None:
-    """Full-page render (boosted Next/Prev) keeps every filter in the links (#425)."""
+    """Full-page render (Next/Prev) keeps every filter in the links (#425)."""
     mock_rows = AsyncMock(return_value=([], 120))
     with patch("address_validator.routers.admin.audit_views.get_audit_rows", mock_rows):
         response = client.get(

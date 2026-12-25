@@ -188,7 +188,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`
 - [docs/VALIDATION-STATUS.md](docs/VALIDATION-STATUS.md) — `ValidationResult.status` vocabulary
 - [docs/WARNINGS.md](docs/WARNINGS.md) — `warnings[]` + `warning_codes[]` catalogue
 - [docs/LOGGING.md](docs/LOGGING.md) — event/level table, PII policy
-- [docs/STYLE.md](docs/STYLE.md) — admin dashboard: brand, dark mode, WCAG 2.1 AA
+- [docs/STYLE.md](docs/STYLE.md) — admin dashboard: brand, dark mode; [a11y](docs/ACCESSIBILITY.md): WCAG 2.2 AA
 - [docs/SKILLS.md](docs/SKILLS.md) — every vendored skill and its trigger
 - [docs/SOCRATICODE.md](docs/SOCRATICODE.md) — `codebase_*` tool table, prefetch hook, graph health
 - [docs/DEPENDENCY-POLICY.md](docs/DEPENDENCY-POLICY.md) — version pinning rules

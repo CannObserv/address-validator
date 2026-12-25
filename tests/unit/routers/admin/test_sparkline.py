@@ -1,10 +1,11 @@
 """Tests for sparkline SVG builder."""
 
-from address_validator.routers.admin._sparkline import (
-    SPARKLINE_COLORS,
-    SPARKLINE_CONFIG,
-    build_sparkline_svg,
-)
+import pytest
+
+from address_validator.routers.admin._sparkline import SPARKLINE_CONFIG, build_sparkline_svg
+
+LIGHT_CARD = "#ffffff"
+DARK_CARD = "#1f2937"  # gray-800
 
 
 def test_build_sparkline_normal_data() -> None:
@@ -61,5 +62,30 @@ def test_sparkline_config_has_all_keys() -> None:
     """SPARKLINE_CONFIG has entries for all 5 dashboard cards."""
     expected = {"requests_all", "requests_7d", "requests_24h", "cache_hit_rate", "error_rate"}
     assert set(SPARKLINE_CONFIG.keys()) == expected
-    # SPARKLINE_COLORS is derived from CONFIG — same keys.
-    assert set(SPARKLINE_COLORS.keys()) == expected
+
+
+def test_sparkline_carries_a_color_per_theme() -> None:
+    svg = build_sparkline_svg([1, 2, 3], color="#6d4488", dark_color="#a77fc2")
+    assert 'style="--sparkline-light:#6d4488;--sparkline-dark:#a77fc2"' in svg
+    assert 'stroke="currentColor"' in svg
+
+
+def _luminance(color: str) -> float:
+    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    red, green, blue = (
+        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _contrast(a: str, b: str) -> float:
+    low, high = sorted((_luminance(a), _luminance(b)))
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("key", SPARKLINE_CONFIG)
+def test_sparkline_strokes_stand_out_from_their_card(key: str) -> None:
+    """WCAG 1.4.11: the trend is drawn only in this line, so it needs 3:1."""
+    light, dark, _ = SPARKLINE_CONFIG[key]
+    assert _contrast(light, LIGHT_CARD) >= 3
+    assert _contrast(dark, DARK_CARD) >= 3

@@ -1,5 +1,5 @@
 {% for row in rows %}
-<tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm">
+<tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/40 text-sm">
     <td class="px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400">{{ row["timestamp"].strftime('%Y-%m-%d %H:%M:%S') if row["timestamp"] else '' }}</td>
     <td class="px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{{ row["client_ip"] or '' }}</td>
     <td class="px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{{ row["method"] or '' }}</td>
@@ -8,7 +8,7 @@
         {% if row["status_code"] and row["status_code"] < 400 %}
             <span class="inline-flex items-center gap-1 text-green-700 dark:text-green-400">✓ {{ row["status_code"] }}</span>
         {% elif row["status_code"] and row["status_code"] < 500 %}
-            <span class="inline-flex items-center gap-1 text-yellow-600 dark:text-yellow-400">▲ {{ row["status_code"] }}</span>
+            <span class="inline-flex items-center gap-1 text-yellow-700 dark:text-yellow-400">▲ {{ row["status_code"] }}</span>
         {% elif row["status_code"] %}
             <span class="inline-flex items-center gap-1 text-red-600 dark:text-red-400">✗ {{ row["status_code"] }}</span>
         {% endif %}
@@ -17,9 +17,9 @@
     {% if show_provider %}<td class="px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{{ row["provider"] or '' }}</td>{% endif %}
     <td class="px-3 py-2 whitespace-nowrap">
         {% if row["cache_hit"] is true %}
-            <span class="text-green-600 dark:text-green-400 font-medium">HIT</span>
+            <span class="text-green-700 dark:text-green-400 font-medium">HIT</span>
         {% elif row["cache_hit"] is false %}
-            <span class="text-gray-400 dark:text-gray-500">MISS</span>
+            <span class="text-gray-600 dark:text-gray-400">MISS</span>
         {% endif %}
     </td>
     {% if show_result %}
@@ -28,21 +28,20 @@
         {% set meta = vs_meta.get(vs) if vs else none %}
         {% if meta %}
             {% set c = meta.color %}
-            <span class="inline-flex items-center gap-1 {% if c == 'green' %}text-green-700 dark:text-green-400{% elif c == 'yellow' %}text-yellow-600 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}"
-                  title="{{ meta.label }}">{{ meta.symbol }}<span class="sr-only">{{ meta.label }}</span></span>
+            <span class="inline-flex items-center gap-1 {% if c == 'green' %}text-green-700 dark:text-green-400{% elif c == 'yellow' %}text-yellow-700 dark:text-yellow-400{% elif c == 'red' %}text-red-600 dark:text-red-400{% else %}text-gray-600 dark:text-gray-400{% endif %}"><span aria-hidden="true">{{ meta.symbol }}</span> <span>{{ meta.label }}</span></span>
         {% else %}
-            <span class="text-gray-400 dark:text-gray-500">—</span>
+            <span class="text-gray-600 dark:text-gray-400">—</span>
         {% endif %}
     </td>
     {% endif %}
-    <td class="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-xs">
+    <td class="px-3 py-2 text-gray-700 dark:text-gray-300 min-w-[16rem] max-w-xs">
         {% if row["raw_input"] %}
-            <span title="{{ row['raw_input'] }}" class="block truncate text-xs font-mono">{{ row["raw_input"] }}</span>
+            <span class="block break-words text-xs font-mono">{{ row["raw_input"] }}</span>
         {% else %}
-            <span class="text-gray-400 dark:text-gray-600">—</span>
+            <span class="text-gray-600 dark:text-gray-400">—</span>
         {% endif %}
     </td>
 </tr>
 {% else %}
-<tr><td colspan="{{ 8 + (show_provider | int) + (show_result | int) }}" class="px-3 py-8 text-center text-gray-400 dark:text-gray-500">No audit log entries found.</td></tr>
+<tr><td colspan="{{ 8 + (show_provider | int) + (show_result | int) }}" class="px-3 py-8 text-center text-gray-600 dark:text-gray-400">No audit log entries found.</td></tr>
 {% endfor %}

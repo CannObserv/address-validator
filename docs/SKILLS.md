@@ -66,6 +66,7 @@ BRAINSTORM_PORT=3900 BRAINSTORM_TOKEN=$(openssl rand -hex 32) \
 | `/reviewing-code` | "CR" or "code review" | Structured tiered findings report; implements approved fixes |
 | `/reviewing-architecture` | "AR" or "architecture review" | High-level structural health, design principles, maintainability |
 | `/enforcing-architecture` | "add a fitness function", "enforce this contract", "lock this rule" | Graduates an accepted AR finding into an executable check (import-linter / module-size gate / OpenAPI drift guard). Delegated to by `/reviewing-architecture` on a `N: fix + fitness` or bare `N: fitness` directive |
+| `/ensuring-accessibility` | "a11y", "accessibility", "WCAG"; before changing an admin template | Keeps the admin dashboard to WCAG 2.2 AA. Modes `audit`, `style` and `guard` read the contract in [ACCESSIBILITY.md](ACCESSIBILITY.md); its `lint` and `render` guards live in `tests/a11y/` and run with the suite. After a `skills-vendor/gregoryfoster-skills` bump, run the skill's `check-copies.sh` and re-copy what it lists as `stale` (#500) |
 | `/security-review` | Security audit of pending branch changes | OWASP-oriented findings on current branch diff |
 | `/auditing-ci-cost` | "audit CI", "CI cost", "Actions spend" | Per-job billed-minute census of GitHub Actions spend, incident days separated from the baseline, then a prescription that branches on job COUNT vs job DURATION. Hands an accepted path filter to `/enforcing-architecture`. Needs `gh` + `jq` |
 | `/review` | Review a pull request | PR-level review |

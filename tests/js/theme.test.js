@@ -19,6 +19,22 @@ function resetDOM() {
     localStorage.clear();
 }
 
+describe('htmx snapshots', () => {
+    it('are cleared on load, and the theme is kept', async () => {
+        resetDOM();
+        vi.resetModules();
+        stubMatchMedia();
+        // Each import adds a click listener to the shared document; keep this one off it
+        const spy = vi.spyOn(document, 'addEventListener').mockImplementation(() => {});
+        localStorage.setItem('htmx-history-cache', '[{"content":"123 MAIN ST"}]');
+        localStorage.setItem('theme', 'dark');
+        await import(SRC);
+        spy.mockRestore();
+        expect(localStorage.getItem('htmx-history-cache')).toBeNull();
+        expect(localStorage.getItem('theme')).toBe('dark');
+    });
+});
+
 describe('apply()', () => {
     beforeEach(() => {
         resetDOM();

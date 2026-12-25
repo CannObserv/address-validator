@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from starlette.responses import Response
 
-from address_validator.routers.admin._config import get_css_version, templates
+from address_validator.routers.admin._config import HX_VARY, get_css_version, templates
 from address_validator.routers.admin.deps import AdminContext, get_admin_context
 from address_validator.routers.admin.queries import get_audit_rows, get_endpoint_stats
 
@@ -43,7 +43,8 @@ async def endpoint_detail(
     total_pages = max(1, math.ceil(total / _PER_PAGE))
     filters = {"client_ip": client_ip, "status_codes": status_code or []}
 
-    # HTMX filter swap — table + pagination (skip for boosted nav; #425)
+    # HTMX filter swap — table + pagination (#425). A tab open since before #500
+    # can still send HX-Boosted, and gets the page.
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(
             request,
@@ -55,6 +56,7 @@ async def endpoint_detail(
                 "show_result": False,
                 "show_provider": True,
             },
+            headers=HX_VARY,
         )
 
     return templates.TemplateResponse(
@@ -73,4 +75,5 @@ async def endpoint_detail(
             "show_result": False,
             "show_provider": True,
         },
+        headers=HX_VARY,
     )
