@@ -100,8 +100,10 @@ def test_filter_chips_show_keyboard_focus(
 def test_long_text_is_never_cut_off(client: TestClient, admin_headers: dict, url: str) -> None:
     """A title tooltip was the only way to read the rest, and only with a mouse."""
     html = _get(client, admin_headers, url)
-    assert RAW_ADDRESS in html
-    assert "truncate" not in html
+    assert re.search(rf">\s*{re.escape(RAW_ADDRESS)}\s*</(?:a|span)>", html)
+    if url == "/admin/candidates/":
+        assert re.search(r">\s*checked by hand\s*</span>", html)
+    assert not re.search(r"truncate|line-clamp|text-ellipsis", html)
 
 
 def test_validation_result_is_shown_in_words(client: TestClient, admin_headers: dict) -> None:
