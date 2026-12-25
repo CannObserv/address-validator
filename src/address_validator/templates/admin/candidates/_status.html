@@ -1,6 +1,8 @@
 {#- One group's status and its Reject/Reset buttons. The buttons swap only the label, so
-    the one pressed keeps keyboard focus (#509). Required context: `group`. -#}
-<div class="flex items-center gap-2">
+    the one pressed keeps keyboard focus (#509). hx-sync runs the pair one at a time: side
+    by side, the first answer removes the label the second is about to swap.
+    Required context: `group`. -#}
+<div class="flex items-center gap-2" hx-sync="this:queue last">
     {% include "admin/candidates/_status_label.html" %}
     <div class="flex items-center gap-1 ml-2">
         {% set btn_cls = "px-2 text-xs rounded border focus:outline-none focus:ring-2 focus:ring-co-purple-700 dark:focus:ring-co-purple-100 min-h-[32px] inline-flex items-center" %}

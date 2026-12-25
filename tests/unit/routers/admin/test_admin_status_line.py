@@ -118,6 +118,14 @@ def test_reject_and_reset_target_a_label_without_buttons(
         assert "<button" not in label.group(0)
 
 
+def test_reject_and_reset_wait_for_each_other(client: TestClient, admin_headers: dict) -> None:
+    """Side by side, the row could end up showing the first press's status."""
+    html = client.get("/admin/candidates/", headers=admin_headers).text
+    pairs = re.findall(r'<div [^>]*hx-sync="this:queue last">(.*?)</div>', html, re.S)
+    assert len(pairs) == 4
+    assert all(p.count("<button") == 2 for p in pairs)
+
+
 @pytest.mark.parametrize(("notes", "verb"), [("by hand", "Saved"), (None, "Cleared")])
 def test_save_swaps_nothing(client: TestClient, hx: dict, notes: str | None, verb: str) -> None:
     """Replacing the form drops focus and whatever was typed since Save was pressed."""
