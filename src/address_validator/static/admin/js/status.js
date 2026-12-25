@@ -8,13 +8,13 @@
 /* Nav fragments load themselves on every page: nobody asked for them */
 var BACKGROUND = '/admin/_partials/';
 
-/** What a failed request means for the person who made it. */
-export function failureMessage(eventType, verb, httpStatus) {
+/** What a failed request means for the person who made it. `outcome` is load, error or timeout. */
+export function failureMessage(outcome, verb, httpStatus) {
     var saving = verb !== 'get';
     var unsure = saving ? 'The change may not have been saved.' : "The list hasn't changed.";
 
-    if (eventType === 'htmx:timeout') return 'The server took too long to answer. ' + unsure;
-    if (eventType === 'htmx:sendError') return "Couldn't reach the server. " + unsure;
+    if (outcome === 'timeout') return 'The server took too long to answer. ' + unsure;
+    if (outcome === 'error') return "Couldn't reach the server. " + unsure;
     if (httpStatus === 401) {
         return "You're signed out. Sign in again in another tab, then retry here.";
     }
@@ -39,14 +39,19 @@ export function initStatus() {
         line.replaceChildren(content);
     }
 
-    function onFailure(e) {
+    /* Listen on the request, not for htmx's error events: those start at the control
+       that was pressed, and go nowhere once a filter has swapped it out of the page */
+    document.body.addEventListener('htmx:beforeSend', function (e) {
+        var xhr = e.detail.xhr;
         var config = e.detail.requestConfig;
         if (config.path.startsWith(BACKGROUND)) return;
-        fail(failureMessage(e.type, config.verb, e.detail.xhr.status));
-    }
 
-    ['htmx:responseError', 'htmx:sendError', 'htmx:timeout'].forEach(function (type) {
-        document.body.addEventListener(type, onFailure);
+        ['load', 'error', 'timeout'].forEach(function (outcome) {
+            xhr.addEventListener(outcome, function () {
+                if (outcome === 'load' && xhr.status < 400) return;
+                fail(failureMessage(outcome, config.verb, xhr.status));
+            });
+        });
     });
 
     /* The line stays on screen while the page scrolls, so it can cover the

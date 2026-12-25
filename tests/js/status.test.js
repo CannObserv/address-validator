@@ -16,12 +16,19 @@ function setupDOM() {
     return document.getElementById('page-status');
 }
 
-function fire(type, requestConfig, status = 0) {
-    document
-        .getElementById('pressed')
-        .dispatchEvent(
-            new CustomEvent(type, { bubbles: true, detail: { requestConfig, xhr: { status } } })
-        );
+/* What htmx does: announce the request from the pressed control, then send it */
+function send(requestConfig) {
+    const xhr = new EventTarget();
+    xhr.status = 0;
+    const event = new CustomEvent('htmx:beforeSend', {
+        bubbles: true,
+        detail: { requestConfig, xhr },
+    });
+    document.getElementById('pressed').dispatchEvent(event);
+    return (outcome, status = 0) => {
+        xhr.status = status;
+        xhr.dispatchEvent(new Event(outcome));
+    };
 }
 
 function box(top, bottom) {
@@ -40,19 +47,19 @@ describe('initStatus()', () => {
     });
 
     it.each([
-        ['htmx:responseError', 500],
-        ['htmx:sendError', 0],
-        ['htmx:timeout', 0],
-    ])('says so on %s', (type, status) => {
+        ['load', 500],
+        ['error', 0],
+        ['timeout', 0],
+    ])('says so on %s', (outcome, status) => {
         initStatus();
-        fire(type, SAVE, status);
+        send(SAVE)(outcome, status);
         expect(line.textContent).toMatch(/^Failed: .*The change may not have been saved\.$/);
     });
 
     it('keeps the same live region and replaces the last message', () => {
         initStatus();
-        fire('htmx:timeout', SAVE);
-        fire('htmx:sendError', SAVE);
+        send(SAVE)('timeout');
+        send(SAVE)('error');
         expect(document.getElementById('page-status')).toBe(line);
         expect(line.querySelectorAll('strong')).toHaveLength(1);
         expect(line.textContent).toContain("Couldn't reach the server");
@@ -60,33 +67,47 @@ describe('initStatus()', () => {
 
     it('ignores the nav badge, which nobody asked for', () => {
         initStatus();
-        fire('htmx:responseError', BADGE, 500);
-        fire('htmx:sendError', BADGE);
-        fire('htmx:timeout', BADGE);
+        send(BADGE)('load', 500);
+        send(BADGE)('error');
+        send(BADGE)('timeout');
         expect(line.textContent).toBe('');
+    });
+
+    it('stays quiet when the request works', () => {
+        initStatus();
+        send(SAVE)('load', 200);
+        expect(line.textContent).toBe('');
+    });
+
+    it('still says so when a filter has removed the pressed button', () => {
+        initStatus();
+        const finish = send(SAVE);
+        document.getElementById('pressed').remove();
+        finish('load', 500);
+        expect(line.textContent).toContain('Failed:');
     });
 });
 
 describe('failureMessage()', () => {
     it('says a refused change was not saved', () => {
-        expect(failureMessage('htmx:responseError', 'post', 404)).toBe(
+        expect(failureMessage('load', 'post', 404)).toBe(
             "The server didn't accept that (error 404). The change wasn't saved."
         );
     });
 
     it.each([
-        ['htmx:responseError', 422],
-        ['htmx:responseError', 500],
-        ['htmx:sendError', 0],
-        ['htmx:timeout', 0],
-    ])('never talks about saving after a filter: %s %i', (type, status) => {
-        const message = failureMessage(type, FILTER.verb, status);
+        ['load', 422],
+        ['load', 500],
+        ['error', 0],
+        ['timeout', 0],
+    ])('never talks about saving after a filter: %s %i', (outcome, status) => {
+        const message = failureMessage(outcome, FILTER.verb, status);
         expect(message).toContain("The list hasn't changed.");
         expect(message).not.toContain('saved');
     });
 
     it('explains an expired login', () => {
-        expect(failureMessage('htmx:responseError', 'post', 401)).toContain("You're signed out");
+        expect(failureMessage('load', 'post', 401)).toContain("You're signed out");
     });
 });
 
