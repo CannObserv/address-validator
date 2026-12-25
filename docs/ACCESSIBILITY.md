@@ -69,7 +69,9 @@ Contrast, focus styles, touch targets, ARIA patterns, icons and semantic HTML ar
 
 ## Manual checks
 
-No guard runs these. A check nobody did is reported as **not done**.
+**Descoped since 2026-12-25: every keyboard and screen-reader check below.** Nothing here can run them automatically, so they don't hold up an issue or a release. Report them as **descoped (gregoryfoster/skills#888)**, never as passed. They come back when that issue ships an automated way to run them, and #509's are run first.
+
+The contrast check still applies. No guard runs it, and if nobody did it, it is reported as **not done**.
 
 | The change adds or restructures | Check |
 |---|---|
