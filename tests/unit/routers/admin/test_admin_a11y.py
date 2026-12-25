@@ -12,6 +12,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from address_validator.routers import admin
+from address_validator.routers.admin._config import VS_META
 from tests.unit.routers.admin._admin_pages import (
     BATCH_SLUG,
     RAW_ADDRESS,
@@ -112,6 +113,19 @@ def test_validation_result_is_shown_in_words(client: TestClient, admin_headers: 
     table = html[html.index('id="audit-rows"') :]
     for label in ("Missing Secondary", "Bad Secondary"):
         assert re.search(rf"<span>{label}</span>", table)
+
+
+@pytest.mark.parametrize("status", sorted(VS_META))
+def test_validation_result_uses_its_own_colour(
+    client: TestClient, admin_headers: dict, status: str
+) -> None:
+    """Not Found and Undetermined are not errors, so the table must not show them red."""
+    meta = VS_META[status]
+    html = _get(client, admin_headers, "/admin/providers/usps")
+    table = html[html.index('id="audit-rows"') :]
+    before = table[: table.index(f"<span>{meta['label']}</span>")]
+    classes = re.findall(r'class="(inline-flex[^"]*)"', before)[-1]
+    assert f"text-{meta['color']}-" in classes
 
 
 def test_field_borders_stand_out(client: TestClient, admin_headers: dict) -> None:

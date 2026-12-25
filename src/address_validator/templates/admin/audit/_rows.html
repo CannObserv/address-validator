@@ -28,7 +28,7 @@
         {% set meta = vs_meta.get(vs) if vs else none %}
         {% if meta %}
             {% set c = meta.color %}
-            <span class="inline-flex items-center gap-1 {% if c == 'green' %}text-green-700 dark:text-green-400{% elif c == 'yellow' %}text-yellow-700 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}"><span aria-hidden="true">{{ meta.symbol }}</span> <span>{{ meta.label }}</span></span>
+            <span class="inline-flex items-center gap-1 {% if c == 'green' %}text-green-700 dark:text-green-400{% elif c == 'yellow' %}text-yellow-700 dark:text-yellow-400{% elif c == 'red' %}text-red-600 dark:text-red-400{% else %}text-gray-600 dark:text-gray-400{% endif %}"><span aria-hidden="true">{{ meta.symbol }}</span> <span>{{ meta.label }}</span></span>
         {% else %}
             <span class="text-gray-600 dark:text-gray-400">—</span>
         {% endif %}
