@@ -284,7 +284,7 @@ def test_candidates_assign_batch_redirects(client: TestClient, admin_headers: di
     assert r.headers["location"] == "/admin/candidates/" + "a" * 64
 
 
-def test_candidates_unassign_batch_404_on_unknown_slug(
+def test_candidates_unassign_batch_409_on_unknown_slug(
     client: TestClient, admin_headers: dict
 ) -> None:
     with patch(
@@ -295,7 +295,7 @@ def test_candidates_unassign_batch_404_on_unknown_slug(
             "/admin/candidates/" + "a" * 64 + "/batches/no-such/unassign",
             headers=admin_headers,
         )
-    assert r.status_code == 404
+    assert r.status_code == 409
 
 
 def test_candidates_filter_partial_carries_filters_into_pagination(

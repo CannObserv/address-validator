@@ -236,7 +236,7 @@ async def candidates_unassign_batch(
     batch = await get_batch_by_slug(ctx.engine, slug=batch_slug)
     if batch is None:
         raise HTTPException(
-            status_code=404, detail="There is no batch with that name. Nothing was removed."
+            status_code=409, detail="That batch no longer exists. Nothing was removed."
         )
     await unassign_candidates(ctx.engine, batch_id=batch["id"], raw_address_hashes=[raw_hash])
     return RedirectResponse(url=f"/admin/candidates/{raw_hash}", status_code=303)

@@ -121,8 +121,9 @@ def test_assign_to_a_batch_that_is_gone(client: TestClient, admin_headers: dict)
 def test_unassign_from_a_batch_that_is_gone(client: TestClient, admin_headers: dict) -> None:
     with patch(ADMIN + "candidates.get_batch_by_slug", AsyncMock(return_value=None)):
         response = client.post(f"{CANDIDATE}/batches/gone/unassign", headers=admin_headers)
-    assert response.status_code == 404
-    assert "Nothing was removed." in words(response.text)
+    assert response.status_code == 409
+    assert "That batch no longer exists. Nothing was removed." in words(response.text)
+    assert f'<a href="{CANDIDATE}"' in response.text
 
 
 # --- the create form comes back ---
