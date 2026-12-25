@@ -21,7 +21,7 @@ Contrast, focus styles, touch targets, ARIA patterns, icons and semantic HTML ar
 <!-- /a11y:contract -->
 
 - **Excluded:** operator shell scripts, run by whoever maintains this VM. They are not a product surface (#500).
-- **No browser tier:** this VM has no Chromium and no swap, and the dashboard is an internal tool. Contrast, focus and swaps are therefore checked by hand, except sparkline colours (`test_sparkline.py`).
+- **No browser tier:** this VM has no Chromium and no swap, and the dashboard is an internal tool. Contrast, focus and swaps are therefore checked by hand, except sparkline colours (`test_sparkline.py`) and field borders (`test_admin_a11y.py`).
 - **Copies:** `a11y_html.py` and `test_a11y_*.py` in `tests/a11y/` come from the skill. Never edit them: `check-copies.sh` compares them. This repo's part is `conftest.py` there, and `test_other_states.py`, which covers what `render` can't: empty lists and the 503 page.
 - **A new admin page** is picked up from the router. If its path has a parameter, add a value to `_PARAMS` in `tests/unit/routers/admin/_admin_pages.py`, and mock its queries there.
 
