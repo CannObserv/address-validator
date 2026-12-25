@@ -28,7 +28,7 @@
 # the reader to ignore Step 1.5.
 #
 # Also absent: templates/ and static/. docs/STYLE.md is a rulebook (brand, dark
-# mode, WCAG 2.1 AA), not an inventory of them — the coupling is too weak to
+# mode, WCAG 2.2 AA), not an inventory of them — the coupling is too weak to
 # earn a hit on every admin-dashboard tweak.
 
 # --- Doc surface itself, including the entrypoint that loads it ---

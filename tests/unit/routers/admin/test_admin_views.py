@@ -531,10 +531,10 @@ def test_endpoint_table_has_no_result_column_header(
     assert "Result" not in response.text
 
 
-def test_provider_result_column_shows_symbol_and_sronly_text(
+def test_provider_result_column_shows_symbol_and_label(
     client: TestClient, admin_headers: dict
 ) -> None:
-    """Provider audit rows show a shape symbol and sr-only text for validation_status."""
+    """Provider audit rows show a shape symbol and its label for validation_status."""
     mock_rows = AsyncMock(
         return_value=(
             [
@@ -559,13 +559,11 @@ def test_provider_result_column_shows_symbol_and_sronly_text(
         response = client.get("/admin/providers/usps", headers=admin_headers)
     assert response.status_code == 200
     html = response.text
-    # sr-only label text present
-    assert 'class="sr-only"' in html
-    assert "Confirmed" in html
+    # The label is visible text: a title tooltip needs a mouse (#500)
+    assert "<span>Confirmed</span>" in html
+    assert 'title="Confirmed"' not in html
     # Green checkmark symbol via vs_meta
     assert "\u2713" in html
-    # Title tooltip with human label
-    assert 'title="Confirmed"' in html
 
 
 def test_provider_result_column_colspan_nine_on_empty(

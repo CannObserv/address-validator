@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Placeholder text: Tailwind's default gray-400 is 2.54:1 on white (#500) */
+@layer base {
+    input::placeholder,
+    textarea::placeholder {
+        @apply text-gray-600 dark:text-gray-400;
+    }
+}
+
+/* Sparkline strokes: _sparkline.py sets both colors on each <svg> */
+.sparkline {
+    color: var(--sparkline-light);
+}
+.dark .sparkline {
+    color: var(--sparkline-dark);
+}
+
 /* HTMX loading indicator */
 .htmx-request .htmx-indicator {
     display: inline-block;

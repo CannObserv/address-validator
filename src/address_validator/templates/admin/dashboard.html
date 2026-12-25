@@ -18,7 +18,7 @@
             {% for ep in ep_order %}
             {% if ep in period_bd %}
             <div class="flex justify-between text-xs">
-                <span class="text-gray-400 dark:text-gray-500">{{ ep }}</span>
+                <span class="text-gray-600 dark:text-gray-400">{{ ep }}</span>
                 <span class="text-gray-500 dark:text-gray-400 font-medium">{{ period_bd[ep] }}</span>
             </div>
             {% endif %}
@@ -44,7 +44,7 @@
             {% if stats.get("error_rate") is not none %}{{ "%.1f" | format(stats.error_rate) }}%{% else %}N/A{% endif %}
         </p>
         {% if stats.get("rate_limited_24h", 0) > 0 %}
-        <p class="text-xs text-amber-600 dark:text-amber-400 mt-1">
+        <p class="text-xs text-amber-700 dark:text-amber-400 mt-1">
             {{ stats.rate_limited_24h }} rate-limited (not counted as errors)
         </p>
         {% endif %}
@@ -66,7 +66,7 @@
         <div class="mt-2 w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2" role="progressbar"
              aria-valuenow="{{ q.requests_today }}" aria-valuemin="0" aria-valuemax="{{ q.limit }}"
              aria-label="{{ q.provider }} daily usage">
-            <div class="bg-co-purple h-2 rounded-full"
+            <div class="bg-co-purple dark:bg-co-purple-100 h-2 rounded-full"
                  style="width: {{ ((q.requests_today / q.limit) * 100) | int if q.limit > 0 else 0 }}%"></div>
         </div>
     </div>

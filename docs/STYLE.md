@@ -55,22 +55,27 @@ Strictly for status badges and indicators — **never** replaced with brand colo
 | Card border | `border-gray-200` | `border-gray-700` |
 | Primary text | `text-gray-900` | `text-gray-100` |
 | Secondary text | `text-gray-500` | `text-gray-400` |
-| Muted text | `text-gray-400` | `text-gray-500` |
+| Muted text | `text-gray-600` | `text-gray-400` |
 | Table header background | `bg-gray-50` | `bg-gray-700` |
-| Row hover | `hover:bg-gray-50` | `hover:bg-gray-700` |
+| Table header text | `text-gray-500` | `text-gray-300` |
+| Link, disclosure | `text-co-purple` | `text-co-purple-100` |
+| Row hover | `hover:bg-gray-50` | `hover:bg-gray-700/40` |
 | Input background | `bg-white` | `bg-gray-800` |
 | Input border | `border-gray-300` | `border-gray-600` |
 | Focus ring | `ring-co-purple-700` | `ring-co-purple-100` |
 | Ring offset | (default) | `ring-offset-gray-800` |
 
-## Accessibility — WCAG 2.1 AA
+## Accessibility — WCAG 2.2 AA
+
+The standard, the contract and the rules this section leaves out: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ### Color Contrast
 
-- **Normal text** (< 18px or < 14px bold): 4.5:1 minimum
-- **Large text** (≥ 18px or ≥ 14px bold): 3:1 minimum
+- **Normal text** (under 24px, or under 18.66px bold): 4.5:1 minimum
+- **Large text** (24px and up, or 18.66px bold and up): 3:1 minimum
 - **UI components and graphical objects**: 3:1 minimum
 - **Muted text minimum**: `text-gray-600` (light), `text-gray-400` (dark)
+- **Status text on a card or row**: `-700` in light mode (`text-yellow-700`), `-400` in dark. Yellow, amber and green at `-600` fail on white
 
 ### Focus Management
 
@@ -90,6 +95,7 @@ becomes visible on focus. Uses the `.skip-to-content` utility class from `input.
 
 - **Primary interactive elements** (nav links, buttons, toggles): min 44×44px (`min-h-[44px] min-w-[44px]`)
 - **Secondary buttons** (pagination, filters): min 32px height (`min-h-[32px]`)
+- **Everything else** (chips, the `×` remove button): min 24×24px, the WCAG 2.2 floor (`min-h-[24px] min-w-[24px]`)
 
 ### ARIA Patterns
 
@@ -164,7 +170,7 @@ Guidelines for charts and sparklines (see #47):
 
 ### Contrast
 
-- Data lines/fills: 3:1 minimum against background
+- Data lines/fills: 3:1 minimum against background, in both themes. A colour that passes in only one needs a pair: sparklines take a light and a dark colour (`_sparkline.py`), and a `bg-co-purple` bar takes `dark:bg-co-purple-100`
 - Axis labels and legends: 4.5:1 minimum
 - Grid lines: `gray-300` (light) / `gray-600` (dark) — subtle but visible
 

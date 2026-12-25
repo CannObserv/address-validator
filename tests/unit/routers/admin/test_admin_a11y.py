@@ -1,0 +1,105 @@
+"""Accessibility rules the copied guards in ``tests/a11y/`` don't check (#500).
+
+The rules are in docs/ACCESSIBILITY.md; the names below are the ones its tables
+cite. Everything runs over rendered pages, so an included partial counts.
+"""
+
+import re
+from html import unescape
+
+import pytest
+from starlette.testclient import TestClient
+
+from tests.unit.routers.admin._admin_pages import (
+    BATCH_SLUG,
+    RAW_ADDRESS,
+    RAW_HASH,
+    admin_data,
+    admin_urls,
+)
+
+PAGES = [url for url in admin_urls() if "/_partials/" not in url]
+
+
+@pytest.fixture(autouse=True)
+def _data(client: TestClient):
+    with admin_data(client):
+        yield
+
+
+def _get(client: TestClient, headers: dict, url: str) -> str:
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200
+    return unescape(response.text)
+
+
+def test_every_column_header_has_a_scope(client: TestClient, admin_headers: dict) -> None:
+    headers = [
+        th for url in PAGES for th in re.findall(r"<th\b[^>]*>", _get(client, admin_headers, url))
+    ]
+    assert len(headers) >= 29
+    assert [th for th in headers if 'scope="col"' not in th] == []
+
+
+@pytest.mark.parametrize("url", PAGES)
+def test_nav_marks_the_current_page(client: TestClient, admin_headers: dict, url: str) -> None:
+    """Once in the mobile menu, once in the sidebar, both naming the same page."""
+    html = _get(client, admin_headers, url)
+    current = re.findall(r'<a href="([^"]*)"[^>]*aria-current="page"', html)
+    assert len(current) == 2
+    assert len(set(current)) == 1
+    assert url.startswith(current[0])
+
+
+def test_row_actions_name_their_row(client: TestClient, admin_headers: dict) -> None:
+    html = _get(client, admin_headers, "/admin/candidates/")
+    for action in ("Reject", "Reset"):
+        names = re.findall(rf'aria-label="({action} [^"]*)"', html)
+        assert len(names) == 4
+        assert len(set(names)) == 4, "two rows share a button name"
+        assert f"{action} {RAW_ADDRESS}" in names
+
+
+def test_remove_button_names_its_batch(client: TestClient, admin_headers: dict) -> None:
+    html = _get(client, admin_headers, f"/admin/candidates/{RAW_HASH}")
+    assert f'aria-label="Remove from batch {BATCH_SLUG}"' in html
+
+
+@pytest.mark.parametrize(
+    ("url", "names"),
+    [("/admin/endpoints/parse", ["Status:"]), ("/admin/providers/usps", ["Status:", "Result:"])],
+)
+def test_filter_chips_are_named_groups(
+    client: TestClient, admin_headers: dict, url: str, names: list[str]
+) -> None:
+    html = _get(client, admin_headers, url)
+    ids = re.findall(r'role="group" aria-labelledby="([^"]+)"', html)
+    found = [re.search(rf'id="{i}"[^>]*>([^<]+)<', html).group(1) for i in ids]
+    assert found == names
+
+
+@pytest.mark.parametrize("url", ["/admin/endpoints/parse", "/admin/providers/usps"])
+def test_filter_chips_show_keyboard_focus(
+    client: TestClient, admin_headers: dict, url: str
+) -> None:
+    """The checkbox itself is sr-only, so its chip has to show the focus."""
+    html = _get(client, admin_headers, url)
+    chips = re.findall(r'class="sr-only peer">\s*<span class="([^"]*)"', html)
+    assert len(chips) >= 4
+    assert [c for c in chips if "peer-focus-visible:outline-2" not in c] == []
+
+
+@pytest.mark.parametrize("url", ["/admin/audit/", "/admin/candidates/"])
+def test_long_text_is_never_cut_off(client: TestClient, admin_headers: dict, url: str) -> None:
+    """A title tooltip was the only way to read the rest, and only with a mouse."""
+    html = _get(client, admin_headers, url)
+    assert RAW_ADDRESS in html
+    assert "truncate" not in html
+
+
+def test_validation_result_is_shown_in_words(client: TestClient, admin_headers: dict) -> None:
+    """Two results share the ▲ symbol, so the symbol alone can't tell them apart."""
+    html = _get(client, admin_headers, "/admin/providers/usps")
+    table = html[html.index('id="audit-rows"') :]
+    for label in ("Missing Secondary", "Bad Secondary"):
+        assert re.search(rf"<span>{label}</span>", table)

@@ -24,9 +24,10 @@ async def admin_dashboard(ctx: AdminContext = Depends(get_admin_context)) -> Res
         key: build_sparkline_svg(
             sparkline_points.get(key, []),
             color=color,
+            dark_color=dark_color,
             label=label,
         )
-        for key, (color, label) in SPARKLINE_CONFIG.items()
+        for key, (color, dark_color, label) in SPARKLINE_CONFIG.items()
     }
     daily_usage = await get_provider_daily_usage(ctx.engine)
     quota = [

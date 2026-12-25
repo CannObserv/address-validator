@@ -13,7 +13,7 @@
         {% if non_200_all %}
         <p class="text-xs mt-1 text-gray-500 dark:text-gray-400">
             {% for code, cnt in non_200_all %}
-            <span class="{% if code < 400 %}text-green-700 dark:text-green-400{% elif code < 500 %}text-yellow-600 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ code }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
+            <span class="{% if code < 400 %}text-green-700 dark:text-green-400{% elif code < 500 %}text-yellow-700 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ code }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
             {% endfor %}
         </p>
         {% endif %}
@@ -25,7 +25,7 @@
         {% if non_200_7d %}
         <p class="text-xs mt-1 text-gray-500 dark:text-gray-400">
             {% for code, cnt in non_200_7d %}
-            <span class="{% if code < 400 %}text-green-700 dark:text-green-400{% elif code < 500 %}text-yellow-600 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ code }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
+            <span class="{% if code < 400 %}text-green-700 dark:text-green-400{% elif code < 500 %}text-yellow-700 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ code }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
             {% endfor %}
         </p>
         {% endif %}
@@ -37,7 +37,7 @@
         {% if non_200_24h %}
         <p class="text-xs mt-1 text-gray-500 dark:text-gray-400">
             {% for code, cnt in non_200_24h %}
-            <span class="{% if code < 400 %}text-green-700 dark:text-green-400{% elif code < 500 %}text-yellow-600 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ code }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
+            <span class="{% if code < 400 %}text-green-700 dark:text-green-400{% elif code < 500 %}text-yellow-700 dark:text-yellow-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ code }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
             {% endfor %}
         </p>
         {% endif %}
@@ -58,7 +58,7 @@
             {% if stats.get("error_rate") is not none %}{{ "%.1f" | format(stats.error_rate) }}%{% else %}N/A{% endif %}
         </p>
         {% if stats.get("rate_limited_all", 0) > 0 %}
-        <p class="text-xs text-amber-600 dark:text-amber-400 mt-1">
+        <p class="text-xs text-amber-700 dark:text-amber-400 mt-1">
             {{ stats.rate_limited_all }} rate-limited (not counted as errors)
         </p>
         {% endif %}
@@ -75,14 +75,15 @@
 
     {# Status code toggles — only rendered when codes exist in dataset #}
     {% if stats.get("status_codes_all") %}
-    <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0">Status:</span>
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="status-filter-label">
+        <span id="status-filter-label" class="text-xs text-gray-500 dark:text-gray-400 shrink-0">Status:</span>
         {% for code in stats.status_codes_all %}
         <label class="cursor-pointer">
             <input type="checkbox" name="status_code" value="{{ code }}"
                    {% if code in filters.status_codes %}checked{% endif %}
                    class="sr-only peer">
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
+                peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-co-purple-700 dark:peer-focus-visible:outline-co-purple-100
                 peer-checked:ring-2 peer-checked:ring-offset-1 dark:peer-checked:ring-offset-gray-800
                 {% if code < 400 %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300 peer-checked:ring-green-600 dark:peer-checked:ring-green-400
                 {% elif code < 500 %}bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300 peer-checked:ring-yellow-600 dark:peer-checked:ring-yellow-400

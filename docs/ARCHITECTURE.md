@@ -95,6 +95,7 @@ core/tls.py         trusted() — the certifi-only SSLContext every httpx2 clien
 templates/admin/    Jinja2 templates (base, dashboard, audit, endpoints, providers); _thead.html + _rows.html shared partials; _results.html (table + _pagination.html) is each filter form's HTMX swap target
 static/admin/css/   Tailwind CSS (input.css + built tailwind.css)
 static/admin/js/    ES modules — theme.js (dark mode), nav.js (hamburger)
+tests/a11y/         admin accessibility guards: `lint` (templates) and `render` (every page), copied from the ensuring-accessibility skill; only conftest.py and test_error_page.py are ours (#500)
 tests/js/           Vitest + jsdom tests for admin JS (npm run test:js)
 package.json        Node dev-only deps (vitest, jsdom); type: "module"
 vitest.config.js    Vitest config — jsdom environment, tests/js/ scope

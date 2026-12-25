@@ -36,10 +36,9 @@
                placeholder="address substring…">
     </div>
     <div>
-        <label for="raw_input_days" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Within</label>
+        <label for="raw_input_days" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Within (raw input only)</label>
         <select name="raw_input_days" id="raw_input_days"
-                class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-co-purple-700 dark:focus:ring-co-purple-100"
-                title="Bounds the raw-input substring search to a recent window (keeps the scan fast)">
+                class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-co-purple-700 dark:focus:ring-co-purple-100">
             {% for d in raw_input_windows %}
             <option value="{{ d }}" {% if filters.raw_input_days == d %}selected{% endif %}>{{ d }}d</option>
             {% endfor %}
