@@ -6,7 +6,7 @@
 <form method="get" action="/admin/batches/" class="flex gap-3 mb-6 items-end">
     <div>
         <label for="batch-status" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Status</label>
-        <select name="status" id="batch-status" class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm">
+        <select name="status" id="batch-status" class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm">
             <option value="">All</option>
             {% for s in ['planned','active','deployed','observing','closed'] %}
             <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
@@ -21,15 +21,15 @@
     <form method="post" action="/admin/batches/" class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
         <div>
             <label for="batch-slug" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Slug</label>
-            <input name="slug" id="batch-slug" required class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
+            <input name="slug" id="batch-slug" required class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
         </div>
         <div>
             <label for="batch-description" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Description</label>
-            <input name="description" id="batch-description" required class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
+            <input name="description" id="batch-description" required class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
         </div>
         <div>
             <label for="batch-targeted-failure-pattern" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Targeted failure pattern (optional)</label>
-            <input name="targeted_failure_pattern" id="batch-targeted-failure-pattern" class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
+            <input name="targeted_failure_pattern" id="batch-targeted-failure-pattern" class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
         </div>
         <button class="bg-co-purple text-white px-4 py-1 rounded text-sm font-medium md:col-span-3 justify-self-end">Create planned batch</button>
     </form>

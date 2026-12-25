@@ -103,3 +103,17 @@ def test_validation_result_is_shown_in_words(client: TestClient, admin_headers: 
     table = html[html.index('id="audit-rows"') :]
     for label in ("Missing Secondary", "Bad Secondary"):
         assert re.search(rf"<span>{label}</span>", table)
+
+
+def test_field_borders_stand_out(client: TestClient, admin_headers: dict) -> None:
+    """WCAG 1.4.11: gray-500 is 3:1 on both themes' cards; gray-300 and -600 aren't."""
+    fields = [
+        tag
+        for url in PAGES
+        for tag in re.findall(
+            r"<(?:input|select|textarea)\b[^>]*>", _get(client, admin_headers, url)
+        )
+        if 'type="checkbox"' not in tag and 'type="hidden"' not in tag
+    ]
+    assert len(fields) >= 17
+    assert [f for f in fields if "border-gray-500" not in f] == []

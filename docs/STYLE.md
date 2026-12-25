@@ -61,7 +61,7 @@ Strictly for status badges and indicators — **never** replaced with brand colo
 | Link, disclosure | `text-co-purple` | `text-co-purple-100` |
 | Row hover | `hover:bg-gray-50` | `hover:bg-gray-700/40` |
 | Input background | `bg-white` | `bg-gray-800` |
-| Input border | `border-gray-300` | `border-gray-600` |
+| Field border (input, select, textarea) | `border-gray-500` | `border-gray-500` |
 | Focus ring | `ring-co-purple-700` | `ring-co-purple-100` |
 | Ring offset | (default) | `ring-offset-gray-800` |
 

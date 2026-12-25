@@ -31,7 +31,7 @@
         {% else %}<span class="text-gray-600 dark:text-gray-400 text-xs">not assigned to any batch</span>{% endfor %}
     </div>
     <form method="post" action="/admin/candidates/{{ group.raw_hash }}/batches" class="flex gap-2 items-center">
-        <select name="batch_id" aria-label="Batch to assign" required class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm">
+        <select name="batch_id" aria-label="Batch to assign" required class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm">
             <option value="">Assign to batch…</option>
             {% for b in assignable_batches %}
             <option value="{{ b.id }}">{{ b.slug }} ({{ b.status }})</option>
