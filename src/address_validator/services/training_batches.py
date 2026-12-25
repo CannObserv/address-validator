@@ -61,6 +61,22 @@ def assert_transition_allowed(current: str, target: str) -> None:
         raise InvalidTransitionError(f"illegal status transition: {current!r} -> {target!r}")
 
 
+# The slug is the last part of the batch page's address. These characters end that
+# part early or change it, so the page could never be opened (#509).
+_SLUG_FORBIDDEN = "/\\?#%"
+
+
+def slug_problem(slug: str) -> str | None:
+    """Say in words why *slug* can't be used, or return None if it can."""
+    if not slug.strip():
+        return "Enter a slug."
+    if slug in (".", ".."):
+        return "A slug can't be only full stops."
+    if any(c in _SLUG_FORBIDDEN for c in slug):
+        return f"A slug can't contain any of these: {' '.join(_SLUG_FORBIDDEN)}"
+    return None
+
+
 def _new_batch_id() -> str:
     return str(ULID())
 
@@ -74,6 +90,8 @@ async def create_batch(
     manifest_path: str | None = None,
 ) -> str:
     """Insert a planned batch. Returns the new batch id (ULID)."""
+    if problem := slug_problem(slug):
+        raise ValueError(problem)
     batch_id = _new_batch_id()
     stmt = training_batches.insert().values(
         id=batch_id,

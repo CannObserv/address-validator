@@ -183,7 +183,7 @@ def test_candidates_notes_post_round_trip(client: TestClient, admin_headers: dic
             data={"notes": "chained STE"},
         )
     assert r.status_code == 200
-    assert "chained STE" in r.text
+    assert "Saved the note for x" in r.text
     update_mock.assert_awaited_once()
     assert update_mock.call_args.kwargs["notes"] == "chained STE"
 
@@ -284,7 +284,7 @@ def test_candidates_assign_batch_redirects(client: TestClient, admin_headers: di
     assert r.headers["location"] == "/admin/candidates/" + "a" * 64
 
 
-def test_candidates_unassign_batch_404_on_unknown_slug(
+def test_candidates_unassign_batch_409_on_unknown_slug(
     client: TestClient, admin_headers: dict
 ) -> None:
     with patch(
@@ -295,7 +295,7 @@ def test_candidates_unassign_batch_404_on_unknown_slug(
             "/admin/candidates/" + "a" * 64 + "/batches/no-such/unassign",
             headers=admin_headers,
         )
-    assert r.status_code == 404
+    assert r.status_code == 409
 
 
 def test_candidates_filter_partial_carries_filters_into_pagination(

@@ -54,6 +54,22 @@ templates.env.globals["cs_meta"] = CANDIDATE_STATUS_META
 HX_VARY = {"Vary": "HX-Request"}
 
 
+def wants_fragment(request: Request) -> bool:
+    """True for an HTMX swap, which gets a fragment rather than a page.
+
+    A tab open since before #500 can still send HX-Boosted, and gets the page.
+    """
+    return bool(request.headers.get("HX-Request")) and not request.headers.get("HX-Boosted")
+
+
+def results_sentence(total: int, page: int, total_pages: int) -> str:
+    """What the status line says after a filter (#509)."""
+    if total == 0:
+        return "No results"
+    count = f"{total:,} result{'' if total == 1 else 's'}"
+    return count if total_pages == 1 else f"{count}, page {page} of {total_pages}"
+
+
 def page_url(request: Request, page: int) -> str:
     """Return a pagination href: the request's own query string with ``page`` replaced.
 

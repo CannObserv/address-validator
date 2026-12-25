@@ -1,0 +1,3 @@
+{#- Writes one sentence to the page's status line. For swap responses only: in a page it
+    would repeat the id in base.html. Context: `sentence`. -#}
+<p id="page-status" hx-swap-oob="innerHTML">{% include "admin/_status_message.html" %}</p>

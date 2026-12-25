@@ -1,8 +1,7 @@
-{#- Inline notes editor. Required context: `group`. -#}
-<form id="notes-{{ group.raw_hash }}"
-      hx-post="/admin/candidates/{{ group.raw_hash }}/notes"
-      hx-target="#notes-{{ group.raw_hash }}"
-      hx-swap="outerHTML"
+{#- Inline notes editor. Save swaps nothing here: replacing the form would drop focus, and
+    whatever was typed since Save was pressed (#509). Required context: `group`. -#}
+<form hx-post="/admin/candidates/{{ group.raw_hash }}/notes"
+      hx-swap="none"
       class="flex items-start gap-2">
     <textarea name="notes" aria-label="Notes" rows="2"
               class="flex-1 border border-gray-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-co-purple-700 dark:focus:ring-co-purple-100"

@@ -1,0 +1,5 @@
+{#- One group's status in words: what Reject and Reset swap. Required context: `group`. -#}
+{% set meta = cs_meta.get(group.rollup_status, cs_meta["new"]) %}
+<span id="status-{{ group.raw_hash }}" class="inline-flex items-center gap-1 {% if meta.color == 'green' %}text-green-700 dark:text-green-400{% elif meta.color == 'gray' %}text-gray-500 dark:text-gray-400{% elif meta.color == 'amber' %}text-amber-700 dark:text-amber-400{% else %}text-blue-600 dark:text-blue-400{% endif %}">
+    {{ meta.symbol }} <span class="text-xs">{{ meta.label }}</span>
+</span>

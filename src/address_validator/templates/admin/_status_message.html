@@ -1,0 +1,6 @@
+{#- One message in the status line, for successes and failures. Its own solid bar, so it
+    doesn't read as page content. Context: `sentence`, or `failed` for status.js to fill. -#}
+<span class="status-message block w-full break-words rounded px-4 py-2 text-sm font-medium text-right text-white border shadow-lg pointer-events-auto {% if failed %}bg-red-700 border-red-700 dark:border-red-300{% else %}bg-co-purple border-co-purple dark:border-co-purple-100{% endif %}">
+    {%- if failed %}<span aria-hidden="true">✗</span> <strong>Failed:</strong> <span data-message></span>
+    {%- else %}<span aria-hidden="true">✓</span> {{ sentence }}{% endif -%}
+</span>

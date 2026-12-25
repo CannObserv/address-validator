@@ -30,3 +30,16 @@
 .skip-to-content {
     @apply sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-co-purple focus:text-white focus:rounded focus:text-sm focus:font-medium;
 }
+
+/* Status line: each message slides in, so a repeat of the last one still shows (#509) */
+@media (prefers-reduced-motion: no-preference) {
+    .status-message {
+        animation: status-message-in 200ms ease-out;
+    }
+    @keyframes status-message-in {
+        from {
+            opacity: 0;
+            transform: translateY(0.5rem);
+        }
+    }
+}

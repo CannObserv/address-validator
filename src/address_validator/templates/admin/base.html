@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en" class="h-full scroll-pb-16">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +12,7 @@
     </script>
     <script type="module" src="/static/admin/js/theme.js"></script>
     {#- No history snapshots: Back loads the page, so focus moves and nav.js runs (#500) #}
-    <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+    <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true, "timeout": 15000}'>
     <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 </head>
 {#- Shared button classes — single source of truth for filter forms -#}
@@ -103,9 +103,19 @@
                 {% endfor %}
             </ul>
         </nav>
-        <main id="main-content" class="flex-1 min-w-0 p-4 md:p-6" aria-live="polite">
-            {% block content %}{% endblock %}
-        </main>
+        <div class="flex-1 min-w-0 flex flex-col">
+            <main id="main-content" class="flex-1 p-4 md:p-6">
+                {% block content %}{% endblock %}
+            </main>
+            {#- Status line: the page's only live region (#509). Swap responses fill it out of
+                band, status.js fills it on a failure. It must stay in the page while empty, or
+                a screen reader misses the first message: never hide it. It comes after the
+                content and keeps its height, so a message moves nothing. #}
+            <div class="sticky bottom-0 z-10 min-h-14 px-4 md:px-6 pb-3 pointer-events-none">
+                <p id="page-status" role="status"></p>
+            </div>
+            <template id="page-status-failed">{% with failed = true %}{% include "admin/_status_message.html" %}{% endwith %}</template>
+        </div>
     </div>
     <footer class="border-t border-gray-200 dark:border-gray-700 mt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -122,5 +132,6 @@
         </div>
     </footer>
     <script type="module" src="/static/admin/js/nav.js"></script>
+    <script type="module" src="/static/admin/js/status.js"></script>
 </body>
 </html>
