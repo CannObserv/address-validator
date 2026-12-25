@@ -5,6 +5,7 @@ mocked rows are chosen to reach each branch a template takes, so a check over
 these pages sees every control and status colour a person can.
 """
 
+import re
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
@@ -45,8 +46,7 @@ def admin_urls() -> list[str]:
             urls.append(path)
             continue
         assert path in _PARAMS, f"add {path} to _PARAMS so its page is checked"
-        prefix = path[: path.index("{")]
-        urls += [prefix + value for value in _PARAMS[path]]
+        urls += [re.sub(r"\{[^}]+\}", value, path) for value in _PARAMS[path]]
     return sorted(urls)
 
 

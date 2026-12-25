@@ -6,10 +6,12 @@ cite. Everything runs over rendered pages, so an included partial counts.
 
 import re
 from html import unescape
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
 
+from address_validator.routers import admin
 from tests.unit.routers.admin._admin_pages import (
     BATCH_SLUG,
     RAW_ADDRESS,
@@ -122,3 +124,10 @@ def test_field_borders_stand_out(client: TestClient, admin_headers: dict) -> Non
     ]
     assert len(fields) >= 17
     assert [f for f in fields if "border-gray-500" not in f] == []
+
+
+def test_no_admin_route_hides_from_the_sweep() -> None:
+    """admin_urls() reads the schema, so a route left out of it is never checked."""
+    package = Path(admin.__file__).parent
+    hidden = [p.name for p in package.rglob("*.py") if "include_in_schema" in p.read_text()]
+    assert hidden == []
