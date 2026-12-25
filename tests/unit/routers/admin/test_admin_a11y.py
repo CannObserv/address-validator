@@ -20,6 +20,12 @@ from tests.unit.routers.admin._admin_pages import (
 
 PAGES = [url for url in admin_urls() if "/_partials/" not in url]
 
+# A page that is not in the nav itself -> the nav link it belongs to.
+NAV_LINK = {
+    f"/admin/candidates/{RAW_HASH}": "/admin/candidates/",
+    f"/admin/batches/{BATCH_SLUG}": "/admin/batches/",
+}
+
 
 @pytest.fixture(autouse=True)
 def _data(client: TestClient):
@@ -47,8 +53,7 @@ def test_nav_marks_the_current_page(client: TestClient, admin_headers: dict, url
     html = _get(client, admin_headers, url)
     current = re.findall(r'<a href="([^"]*)"[^>]*aria-current="page"', html)
     assert len(current) == 2
-    assert len(set(current)) == 1
-    assert url.startswith(current[0])
+    assert set(current) == {NAV_LINK.get(url, url)}
 
 
 def test_row_actions_name_their_row(client: TestClient, admin_headers: dict) -> None:
