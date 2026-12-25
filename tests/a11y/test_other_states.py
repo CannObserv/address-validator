@@ -1,4 +1,4 @@
-"""The states ``render`` doesn't reach: nothing to list, and the database down (#500).
+"""The states ``render`` doesn't reach: nothing to list, a failure, the database down (#500).
 
 ``a11y_urls`` holds one set of data and accepts only 200 responses.
 """
@@ -31,6 +31,20 @@ def test_empty_pages_meet_the_rules(
         response = client.get(url, headers=admin_headers)
     assert response.status_code == 200
     assert EMPTY_TEXT.get(url, "") in response.text
+    assert check_document(response.text) == []
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "status"),
+    [("GET", "/admin/nope", 404), ("POST", "/admin/batches/", 422)],
+)
+def test_the_failure_pages_meet_the_rules(
+    client: TestClient, admin_headers: dict[str, str], method: str, url: str, status: int
+) -> None:
+    """The shared error page, and the create form with its errors (#509)."""
+    with admin_data(client):
+        response = client.request(method, url, headers=admin_headers)
+    assert response.status_code == status
     assert check_document(response.text) == []
 
 

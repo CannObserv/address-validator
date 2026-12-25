@@ -5,9 +5,17 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.exc import IntegrityError
 from starlette.responses import Response
 
-from address_validator.routers.admin._config import HX_VARY, get_css_version, templates
+from address_validator.routers.admin._config import (
+    CANDIDATE_STATUS_META,
+    HX_VARY,
+    get_css_version,
+    results_sentence,
+    templates,
+    wants_fragment,
+)
 from address_validator.routers.admin.deps import AdminContext, get_admin_context
 from address_validator.routers.admin.queries import (
     get_candidate_group,
@@ -34,6 +42,7 @@ router = APIRouter(prefix="/candidates")
 _PER_PAGE = 50
 _VALID_FAILURE_TYPES: frozenset[str] = frozenset({"repeated_label_error", "post_parse_recovery"})
 _VALID_STATUSES: frozenset[str] = WRITE_STATUSES | {"all", "assigned"}
+_NO_GROUP = "There is no candidate with that address. It may have been labeled since."
 _DEFAULT_SINCE = f"{DEFAULT_LOOKBACK_DAYS}d"
 
 
@@ -83,13 +92,17 @@ async def candidates_list(
     total_pages = max(1, math.ceil(total / _PER_PAGE))
     filters = {"status": status, "failure_type": failure_type, "since": since}
 
-    # HTMX filter swap — table + pagination (#425). A tab open since before #500
-    # can still send HX-Boosted, and gets the page.
-    if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
+    # HTMX filter swap — table + pagination (#425), and the count for the status line (#509)
+    if wants_fragment(request):
         return templates.TemplateResponse(
             request,
-            "admin/candidates/_results.html",
-            {"rows": rows, "page": page, "total_pages": total_pages},
+            "admin/candidates/_results_response.html",
+            {
+                "sentence": results_sentence(total, page, total_pages),
+                "rows": rows,
+                "page": page,
+                "total_pages": total_pages,
+            },
             headers=HX_VARY,
         )
 
@@ -117,7 +130,7 @@ async def candidates_detail(
 ) -> Response:
     group = await get_candidate_group(ctx.engine, raw_hash=raw_hash)
     if group is None:
-        raise HTTPException(status_code=404, detail="candidate group not found")
+        raise HTTPException(status_code=404, detail=_NO_GROUP)
     submissions = await get_candidate_submissions(ctx.engine, raw_hash=raw_hash)
     assignable = await get_assignable_batches(ctx.engine)
     return templates.TemplateResponse(
@@ -142,15 +155,21 @@ async def candidates_update_status(
     ctx: AdminContext = Depends(get_admin_context),
 ) -> Response:
     if status not in WRITE_STATUSES:
-        raise HTTPException(status_code=400, detail=f"invalid status: {status}")
+        raise HTTPException(status_code=400, detail="A candidate can only be rejected or reset.")
     await update_candidate_status(ctx.engine, raw_hash=raw_hash, status=status)
     group = await get_candidate_group(ctx.engine, raw_hash=raw_hash)
     if group is None:
-        raise HTTPException(status_code=404, detail="candidate group not found")
+        raise HTTPException(status_code=404, detail=_NO_GROUP)
+    if status == "rejected":
+        sentence = f"Rejected {group['raw_address']}"
+    else:
+        # A group that is in a batch goes back to Assigned, not New.
+        label = CANDIDATE_STATUS_META[group["rollup_status"]]["label"]
+        sentence = f"Reset {group['raw_address']} to {label}"
     return templates.TemplateResponse(
         request,
-        "admin/candidates/_status.html",
-        {"group": group},
+        "admin/candidates/_status_response.html",
+        {"group": group, "sentence": sentence},
     )
 
 
@@ -164,11 +183,12 @@ async def candidates_update_notes(
     await update_candidate_notes(ctx.engine, raw_hash=raw_hash, notes=notes)
     group = await get_candidate_group(ctx.engine, raw_hash=raw_hash)
     if group is None:
-        raise HTTPException(status_code=404, detail="candidate group not found")
+        raise HTTPException(status_code=404, detail=_NO_GROUP)
+    verb = "Saved" if group["notes"] else "Cleared"
     return templates.TemplateResponse(
         request,
-        "admin/candidates/_notes.html",
-        {"group": group},
+        "admin/_announce.html",
+        {"sentence": f"{verb} the note for {group['raw_address']}"},
     )
 
 
@@ -176,15 +196,22 @@ async def candidates_update_notes(
 async def candidates_assign_batch(
     request: Request,
     raw_hash: str,
-    batch_id: str = Form(...),
+    batch_id: str = Form(""),
     ctx: AdminContext = Depends(get_admin_context),
 ) -> Response:
-    await assign_candidates(
-        ctx.engine,
-        batch_id=batch_id,
-        raw_address_hashes=[raw_hash],
-        assigned_by=ctx.user.email,
-    )
+    if not batch_id:
+        raise HTTPException(status_code=422, detail="Choose a batch, then press Assign.")
+    try:
+        await assign_candidates(
+            ctx.engine,
+            batch_id=batch_id,
+            raw_address_hashes=[raw_hash],
+            assigned_by=ctx.user.email,
+        )
+    except IntegrityError as exc:  # the batch was deleted after the page listed it
+        raise HTTPException(
+            status_code=409, detail="That batch no longer exists. Nothing was assigned."
+        ) from exc
     return RedirectResponse(url=f"/admin/candidates/{raw_hash}", status_code=303)
 
 
@@ -201,6 +228,8 @@ async def candidates_unassign_batch(
 ) -> Response:
     batch = await get_batch_by_slug(ctx.engine, slug=batch_slug)
     if batch is None:
-        raise HTTPException(status_code=404, detail="batch not found")
+        raise HTTPException(
+            status_code=404, detail="There is no batch with that name. Nothing was removed."
+        )
     await unassign_candidates(ctx.engine, batch_id=batch["id"], raw_address_hashes=[raw_hash])
     return RedirectResponse(url=f"/admin/candidates/{raw_hash}", status_code=303)

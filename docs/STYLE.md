@@ -102,11 +102,21 @@ becomes visible on focus. Uses the `.skip-to-content` utility class from `input.
 | Element | Attributes |
 |---------|-----------|
 | Navigation landmark | `<nav aria-label="Admin navigation">` |
-| Main content | `<main id="main-content" aria-live="polite">` |
+| Main content | `<main id="main-content">` (never `aria-live`) |
+| Status line | `<p id="page-status" role="status">`, the only live region: see [Status Line](#status-line) |
 | Pagination | `<nav aria-label="Pagination">` |
 | Progress bar | `role="progressbar"`, `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-label` |
 | Dark mode toggle | `aria-label="Toggle dark mode"` |
 | Hamburger nav | `aria-expanded`, `aria-controls="mobile-nav"`, `aria-label="Open navigation menu"` |
+
+### Status Line
+
+One bar that says what a swap did, or that it failed (#509). `_status_message.html` is its only definition.
+
+- **Place:** stuck to the bottom of the screen, as wide as the content, text on the right. It sits after `<main>` and keeps its height, so a message moves nothing
+- **Look:** a solid bar with white text, so it doesn't read as page content: `bg-co-purple` with ✓, or `bg-red-700` with ✗ and "Failed:"
+- **Motion:** each message slides in over 200ms, so a repeat still shows. Off under `prefers-reduced-motion`
+- **Lifetime:** a message stays until the next one. No timer
 
 ### Icons & Emojis
 

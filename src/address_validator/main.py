@@ -155,9 +155,6 @@ app = FastAPI(
 )
 
 
-register_admin_exception_handlers(app)
-
-
 def _parse_allowed_origins(value: str) -> list[str]:
     """Parse the ``ALLOWED_ORIGINS`` env var into a list of origins.
 
@@ -230,6 +227,10 @@ async def validation_error_handler(_request: Request, exc: RequestValidationErro
         ).model_dump(),
     )
 
+
+# After the handlers above, never before: the admin error pages wrap them, and
+# FastAPI keeps only the last handler registered for a class (#509).
+register_admin_exception_handlers(app)
 
 # v2 routes
 app.include_router(v2_health.router)

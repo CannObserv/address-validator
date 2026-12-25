@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% block title %}Training Batches{% endblock %}
+{% block title %}{% if errors %}Error: {% endif %}Training Batches{% endblock %}
 {% block content %}
 <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6">Training Batches</h1>
 
@@ -16,21 +16,22 @@
     <button class="bg-co-purple text-white px-4 rounded text-sm font-medium min-h-[32px]">Filter</button>
 </form>
 
-<details class="mb-6">
+{#- A create form that failed comes back open, with what was typed. The first field with an
+    error takes focus, so a screen reader reads its label and the error (#509). #}
+{% macro batch_field(name, label, required=true) %}
+{% set id = "batch-" + name | replace("_", "-") %}
+<div>
+    <label for="{{ id }}" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">{{ label }}</label>
+    <input name="{{ name }}" id="{{ id }}" value="{{ form.get(name, '') }}"{% if required %} required{% endif %}{% if name in errors %} aria-invalid="true" aria-describedby="{{ id }}-error"{% if name == errors | first %} autofocus{% endif %}{% endif %} class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
+    {% if name in errors %}<p id="{{ id }}-error" class="mt-1 text-sm text-red-700 dark:text-red-400"><strong>Error:</strong> {{ errors[name] }}</p>{% endif %}
+</div>
+{% endmacro %}
+<details class="mb-6"{% if errors %} open{% endif %}>
     <summary class="cursor-pointer text-sm text-co-purple dark:text-co-purple-100">+ Plan new batch</summary>
-    <form method="post" action="/admin/batches/" class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-        <div>
-            <label for="batch-slug" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Slug</label>
-            <input name="slug" id="batch-slug" required class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
-        </div>
-        <div>
-            <label for="batch-description" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Description</label>
-            <input name="description" id="batch-description" required class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
-        </div>
-        <div>
-            <label for="batch-targeted-failure-pattern" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Targeted failure pattern (optional)</label>
-            <input name="targeted_failure_pattern" id="batch-targeted-failure-pattern" class="border border-gray-500 bg-white dark:bg-gray-800 rounded px-2 py-1 text-sm w-full">
-        </div>
+    <form method="post" action="/admin/batches/" class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
+        {{ batch_field("slug", "Slug") }}
+        {{ batch_field("description", "Description") }}
+        {{ batch_field("targeted_failure_pattern", "Targeted failure pattern (optional)", required=false) }}
         <button class="bg-co-purple text-white px-4 py-1 rounded text-sm font-medium md:col-span-3 justify-self-end">Create planned batch</button>
     </form>
 </details>

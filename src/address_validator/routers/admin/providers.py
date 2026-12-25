@@ -11,7 +11,9 @@ from address_validator.routers.admin._config import (
     HX_VARY,
     get_css_version,
     get_quota_info,
+    results_sentence,
     templates,
+    wants_fragment,
 )
 from address_validator.routers.admin.deps import AdminContext, get_admin_context
 from address_validator.routers.admin.queries import (
@@ -38,7 +40,7 @@ async def provider_detail(
     ctx: AdminContext = Depends(get_admin_context),
 ) -> Response:
     if name not in _VALID_PROVIDERS:
-        raise HTTPException(status_code=404, detail="Unknown provider")
+        raise HTTPException(status_code=404, detail="There is no provider with that name.")
 
     stats = await get_provider_stats(ctx.engine, name)
     rows, total = await get_audit_rows(
@@ -65,13 +67,13 @@ async def provider_detail(
             quota = {**q, "requests_today": daily_usage.get(name, 0)}
             break
 
-    # HTMX filter swap — table + pagination (#425). A tab open since before #500
-    # can still send HX-Boosted, and gets the page.
-    if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
+    # HTMX filter swap — table + pagination (#425), and the count for the status line (#509)
+    if wants_fragment(request):
         return templates.TemplateResponse(
             request,
-            "admin/audit/_results.html",
+            "admin/audit/_results_response.html",
             {
+                "sentence": results_sentence(total, page, total_pages),
                 "rows": rows,
                 "page": page,
                 "total_pages": total_pages,

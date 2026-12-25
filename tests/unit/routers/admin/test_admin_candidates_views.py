@@ -183,7 +183,7 @@ def test_candidates_notes_post_round_trip(client: TestClient, admin_headers: dic
             data={"notes": "chained STE"},
         )
     assert r.status_code == 200
-    assert "chained STE" in r.text
+    assert "Saved the note for x" in r.text
     update_mock.assert_awaited_once()
     assert update_mock.call_args.kwargs["notes"] == "chained STE"
 

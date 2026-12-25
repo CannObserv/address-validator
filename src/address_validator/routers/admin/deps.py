@@ -4,7 +4,7 @@ Provides ``AdminContext`` via FastAPI ``Depends()`` — bundles authenticated
 user, database engine, and request into a single typed dependency.
 
 Custom exceptions (``AdminAuthRequired``, ``DatabaseUnavailable``) let
-dependencies abort requests; exception handlers in ``main.py`` convert them
+dependencies abort requests; exception handlers in ``router.py`` convert them
 to the appropriate HTML responses (302 redirect / 503 error page).
 """
 
@@ -15,7 +15,7 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 # ---------------------------------------------------------------------------
-# Custom exceptions — caught by app-level exception handlers in main.py
+# Custom exceptions — caught by the app-level exception handlers in router.py
 # ---------------------------------------------------------------------------
 
 

@@ -47,7 +47,12 @@ def test_back_reloads_instead_of_restoring_a_snapshot(
     match = re.search(r"""<meta name="htmx-config" content='([^']*)'>""", html)
     assert match, "no htmx-config meta tag"
     config = json.loads(unescape(match.group(1)))
-    assert config == {"historyCacheSize": 0, "refreshOnHistoryMiss": True}
+    assert config == {
+        "historyCacheSize": 0,
+        "refreshOnHistoryMiss": True,
+        # htmx's default is to wait for ever, and then nothing says it failed (#509)
+        "timeout": 15000,
+    }
 
 
 @pytest.mark.parametrize("url", FILTERED)

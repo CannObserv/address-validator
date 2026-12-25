@@ -1,0 +1,17 @@
+{#- A failed admin request, in words (#509). Context: status_code, heading, messages,
+    back_url, back_label. -#}
+{% extends "admin/base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto mt-16 text-center">
+    <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-4">{{ heading }}</h1>
+    {% for message in messages %}
+    <p class="text-gray-700 dark:text-gray-300 mb-2">{{ message }}</p>
+    {% endfor %}
+    <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">Error {{ status_code }}</p>
+    <a href="{{ back_url }}"
+       class="inline-flex items-center px-4 py-2 bg-co-purple text-white rounded hover:bg-co-purple-700 focus:outline-none focus:ring-2 focus:ring-co-purple-700 dark:focus:ring-co-purple-100 focus:ring-offset-1 dark:ring-offset-gray-900 min-h-[44px]">
+        Back to {{ back_label }}
+    </a>
+</div>
+{% endblock %}

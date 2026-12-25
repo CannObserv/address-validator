@@ -9,7 +9,13 @@ from fastapi.responses import HTMLResponse
 from pydantic import BeforeValidator
 from starlette.responses import Response
 
-from address_validator.routers.admin._config import HX_VARY, get_css_version, templates
+from address_validator.routers.admin._config import (
+    HX_VARY,
+    get_css_version,
+    results_sentence,
+    templates,
+    wants_fragment,
+)
 from address_validator.routers.admin.deps import AdminContext, get_admin_context
 from address_validator.routers.admin.queries import get_audit_rows
 
@@ -82,13 +88,13 @@ async def audit_list(
         "raw_input_days": raw_input_days,
     }
 
-    # HTMX filter swap — table + pagination (#425). A tab open since before #500
-    # can still send HX-Boosted, and gets the page.
-    if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
+    # HTMX filter swap — table + pagination (#425), and the count for the status line (#509)
+    if wants_fragment(request):
         return templates.TemplateResponse(
             request,
-            "admin/audit/_results.html",
+            "admin/audit/_results_response.html",
             {
+                "sentence": results_sentence(total, page, total_pages),
                 "rows": rows,
                 "page": page,
                 "total_pages": total_pages,
