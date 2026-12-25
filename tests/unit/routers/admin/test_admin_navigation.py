@@ -42,7 +42,7 @@ def test_nothing_swaps_the_whole_body(client: TestClient, admin_headers: dict, u
 def test_back_reloads_instead_of_restoring_a_snapshot(
     client: TestClient, admin_headers: dict
 ) -> None:
-    """Size 0 also purges snapshots, raw addresses included, from localStorage."""
+    """Size 0 also stops htmx saving pages, raw addresses included; theme.js clears old ones."""
     html = client.get("/admin/", headers=admin_headers).text
     match = re.search(r"""<meta name="htmx-config" content='([^']*)'>""", html)
     assert match, "no htmx-config meta tag"

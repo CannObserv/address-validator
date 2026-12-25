@@ -19,6 +19,10 @@ if (stored) {
     apply(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }
 
+/* Clear page snapshots htmx saved before #500 (raw addresses included): with its
+   history cache off, htmx itself clears them only on the next filter or Back */
+localStorage.removeItem('htmx-history-cache');
+
 /* React to OS-level changes when no manual override exists */
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
     if (!localStorage.getItem(KEY)) {
