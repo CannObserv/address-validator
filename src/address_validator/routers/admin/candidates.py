@@ -46,6 +46,12 @@ _NO_GROUP = "There is no candidate with that address. It may have been labeled s
 _DEFAULT_SINCE = f"{DEFAULT_LOOKBACK_DAYS}d"
 
 
+def _spoken(raw_address: str) -> str:
+    """Shorten an address for the status line: one can be 1000 characters (#509)."""
+    limit = 100
+    return raw_address if len(raw_address) <= limit else raw_address[: limit - 1].rstrip() + "…"
+
+
 def _parse_since(raw: str | None) -> datetime | None:
     """Parse a `--since` querystring: '7d', '30d', '90d', 'all', or ISO date."""
     if not raw or raw == "all":
@@ -160,12 +166,13 @@ async def candidates_update_status(
     group = await get_candidate_group(ctx.engine, raw_hash=raw_hash)
     if group is None:
         raise HTTPException(status_code=404, detail=_NO_GROUP)
+    address = _spoken(group["raw_address"])
     if status == "rejected":
-        sentence = f"Rejected {group['raw_address']}"
+        sentence = f"Rejected {address}"
     else:
         # A group that is in a batch goes back to Assigned, not New.
         label = CANDIDATE_STATUS_META[group["rollup_status"]]["label"]
-        sentence = f"Reset {group['raw_address']} to {label}"
+        sentence = f"Reset {address} to {label}"
     return templates.TemplateResponse(
         request,
         "admin/candidates/_status_response.html",
@@ -188,7 +195,7 @@ async def candidates_update_notes(
     return templates.TemplateResponse(
         request,
         "admin/_announce.html",
-        {"sentence": f"{verb} the note for {group['raw_address']}"},
+        {"sentence": f"{verb} the note for {_spoken(group['raw_address'])}"},
     )
 
 

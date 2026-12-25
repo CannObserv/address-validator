@@ -12,6 +12,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from address_validator.routers.admin._config import results_sentence
+from address_validator.routers.admin.candidates import _spoken
 from tests.unit.routers.admin._admin_pages import RAW_ADDRESS, RAW_HASH, admin_data, admin_urls
 
 CANDIDATES = "address_validator.routers.admin.candidates."
@@ -144,6 +145,12 @@ def test_save_swaps_nothing(client: TestClient, hx: dict, notes: str | None, ver
         ).text
     assert announced(html) == f"{verb} the note for {RAW_ADDRESS}"
     assert "<form" not in html
+
+
+def test_a_very_long_address_is_shortened() -> None:
+    """Whole, it could fill a phone's screen. The row still shows all of it."""
+    assert _spoken("a" * 100) == "a" * 100
+    assert _spoken("a" * 1000) == "a" * 99 + "…"
 
 
 def test_the_address_is_escaped(client: TestClient, hx: dict) -> None:
