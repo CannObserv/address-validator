@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BeforeValidator
 from starlette.responses import Response
 
-from address_validator.routers.admin._config import get_css_version, templates
+from address_validator.routers.admin._config import HX_VARY, get_css_version, templates
 from address_validator.routers.admin.deps import AdminContext, get_admin_context
 from address_validator.routers.admin.queries import get_audit_rows
 
@@ -82,7 +82,8 @@ async def audit_list(
         "raw_input_days": raw_input_days,
     }
 
-    # HTMX filter swap — table + pagination (skip for boosted nav; #425)
+    # HTMX filter swap — table + pagination (#425). A tab open since before #500
+    # can still send HX-Boosted, and gets the page.
     if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return templates.TemplateResponse(
             request,
@@ -94,6 +95,7 @@ async def audit_list(
                 "show_result": False,
                 "show_provider": True,
             },
+            headers=HX_VARY,
         )
 
     return templates.TemplateResponse(
@@ -111,4 +113,5 @@ async def audit_list(
             "show_result": False,
             "show_provider": True,
         },
+        headers=HX_VARY,
     )

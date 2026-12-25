@@ -26,7 +26,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fun
     }
 });
 
-/* Toggle button — event delegation survives hx-boost DOM swaps */
+/* Toggle button */
 document.addEventListener('click', function (e) {
     if (!e.target.closest('#theme-toggle')) return;
     var next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';

@@ -11,6 +11,8 @@
     (function(){var t=localStorage.getItem('theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}())
     </script>
     <script type="module" src="/static/admin/js/theme.js"></script>
+    {#- No history snapshots: Back loads the page, so focus moves and nav.js runs (#500) #}
+    <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
     <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 </head>
 {#- Shared button classes — single source of truth for filter forms -#}
@@ -34,7 +36,7 @@
 ] %}
 {% set all_nav_items = nav_items + endpoint_items + provider_items + training_items %}
 
-<body class="h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100" hx-boost="true">
+<body class="h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
     <a href="#main-content" class="skip-to-content">Skip to content</a>
     <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700" style="--header-h: 57px">
         <div class="px-4 py-3 flex items-center justify-between">
