@@ -1,8 +1,8 @@
 """Every admin page, rendered with data and no database (#500).
 
 Shared by the unit tests here and the a11y render tier (``tests/a11y/``). The
-mocked rows are chosen to reach each branch a template takes, so a check over
-these pages sees every control and status colour a person can.
+mocked rows cover every status and control. ``empty=True`` renders the same pages
+with nothing to list, for the "none found" text.
 """
 
 import re
@@ -177,15 +177,34 @@ def _mocks() -> dict:
     }
 
 
+def _empty_mocks() -> dict:
+    """The same queries with nothing to list."""
+    audit = AsyncMock(return_value=([], 0))
+    group = {**_group("new"), "notes": None, "batch_slugs": [], "failure_types": []}
+    return _mocks() | {
+        "dashboard.get_sparkline_data": AsyncMock(return_value={}),
+        "audit_views.get_audit_rows": audit,
+        "endpoints.get_audit_rows": audit,
+        "providers.get_audit_rows": audit,
+        "candidates.get_candidate_groups": AsyncMock(return_value=([], 0)),
+        "candidates.get_candidate_group": AsyncMock(return_value=group),
+        "candidates.get_candidate_submissions": AsyncMock(return_value=[]),
+        "candidates.get_assignable_batches": AsyncMock(return_value=[]),
+        "batches.list_batches": AsyncMock(return_value=[]),
+        "batches.get_batch_candidates": AsyncMock(return_value=[]),
+        "partials.get_new_candidate_count": AsyncMock(return_value=0),
+    }
+
+
 @contextmanager
-def admin_data(client: TestClient) -> Iterator[None]:
+def admin_data(client: TestClient, *, empty: bool = False) -> Iterator[None]:
     """Give the admin views a fake engine and the mocked rows above."""
     state = client.app.state  # type: ignore[union-attr]
     original = getattr(state, "engine", None)
     state.engine = "fake-engine"
     try:
         with ExitStack() as stack:
-            for name, mock in _mocks().items():
+            for name, mock in (_empty_mocks() if empty else _mocks()).items():
                 stack.enter_context(patch(_ADMIN + name, mock))
             yield
     finally:

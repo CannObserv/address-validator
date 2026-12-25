@@ -26,8 +26,8 @@ def a11y_static_allow() -> dict[str, str]:
 
 @pytest.fixture
 def a11y_urls() -> list[str]:
-    """Every admin page, read from the router, so a new page is never missed."""
-    return admin_urls()
+    """Every admin page, read from the router, plus a page 2 for its Prev link."""
+    return [*admin_urls(), "/admin/audit/?page=2"]
 
 
 @pytest.fixture
@@ -45,4 +45,4 @@ def a11y_request(
 @pytest.fixture
 def a11y_min_controls() -> int:
     """The first green run's count. Lower it only when a control really goes."""
-    return 114
+    return 123
