@@ -41,7 +41,7 @@ Contrast, focus styles, touch targets, ARIA patterns, icons and semantic HTML ar
 
 | Rule | Criterion | Checked by |
 |---|---|---|
-| Every column header is `<th scope="col">` | 1.3.1 | `test_admin_a11y.py` |
+| Every column header is `<th scope="col">` | 1.3.1 | `lint` (any valid `scope`), `test_admin_a11y.py` (that it is `col`) |
 | State is shown in words, not by colour or symbol alone | 1.4.1 | manual; validation results: `test_admin_a11y.py` |
 | The current page's nav link has `aria-current="page"` | 1.3.1, 1.4.1 | `test_admin_a11y.py` |
 | Text is at least 4.5:1 on what it sits on, in both themes and on a hovered row. The test reads Tailwind class names, so a colour set any other way isn't checked. Its docstring lists the rest it can't see | 1.4.3 | `test_admin_contrast.py` |
