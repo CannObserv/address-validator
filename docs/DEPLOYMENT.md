@@ -30,6 +30,8 @@ sudo install -m 644 infra/needrestart.conf.d/address-validator.conf /etc/needres
 # Install the third-party apt pins (NodeSource, Tailscale scoped to their packages)
 sudo install -m 644 infra/apt-preferences.d/address-validator /etc/apt/preferences.d/
 
+# Install gh from GitHub's apt repo: docs/PATCHING.md → GitHub CLI
+
 # Install the journald drop-in (persistent, 512M cap; see "Journal" below)
 sudo install -m 644 infra/journald.conf.d/address-validator.conf /etc/systemd/journald.conf.d/
 ```
@@ -220,25 +222,8 @@ them, what to lose in order, and the SocratiCode launch pins.
 
 ## OS security updates
 
-The image masks the apt timers. Patching is a weekly run, Tuesdays 15:15–23:30
-UTC, under the vendored `patching-hosts` skill (GH #311); its knob
-`.skills/patching-hosts` holds the window, datastore, callers, exceptions and the
-recovery check (`infra/patching_recovery_check.py`), pinned by
-`tests/unit/test_patching_knob.py`.
-
-apt's needrestart hook runs `needrestart -m u`, which Ubuntu turns into *automatic*
-restarts unless `$nrconf{restart}` is set. `infra/needrestart.conf.d/address-validator.conf`
-sets `'l'`, so an apply only lists what needs restarting and the restarts happen
-in a window, under the owner's approval.
-
-- Prove it loads: `sudo needrestart -m u -b -r l` prints `Disabling Ubuntu mode,
-  explicit restart mode configured`. That line tests the file's key, not `-r`,
-  and `-r l` keeps the proof itself from restarting anything.
-- Belt and braces on every apply: `sudo NEEDRESTART_MODE=l choom -n 0 -- unattended-upgrade -v`.
-- Maintainer scripts are out of its reach: `postgresql-16` restarts the cluster,
-  and `containerd` may restart itself. Hold them as separate steps.
-- `tests/unit/test_needrestart_config.py` evaluates the file as Perl, and on the
-  host pins the installed copy and the live `conf.d` chain.
+Moved to [PATCHING.md](PATCHING.md): the weekly run and its knob, needrestart's
+list mode, and `gh` from GitHub's apt repo.
 
 ## Journal
 
@@ -301,7 +286,7 @@ PYTHONPATH=src uv run uvicorn address_validator.main:app --host 0.0.0.0 --port 8
 
 `.skills/merge_mode` is `pr`: work reaches `main` only through a PR merged on GitHub, never a local merge here. Skills read it from the primary checkout, so a worktree reads `direct` until the knob's merge is pulled; `tests/unit/test_merge_mode_knob.py` pins it. Procedure: `skills/shipping-work/references/pr-mode.md`. Host specifics:
 
-- **PR pass** ("ship it" on the branch): `scripts/pre-ship.sh` on the final SHA (it runs the integration tier too), then CI. Edit a PR body with `gh api -X PATCH repos/CannObserv/address-validator/pulls/<n> -F body=@<file>`, then read it back; the PAT's `gh pr edit` silently no-ops.
+- **PR pass** ("ship it" on the branch): `scripts/pre-ship.sh` on the final SHA (it runs the integration tier too), then CI. Edit a PR body with `gh api -X PATCH repos/CannObserv/address-validator/pulls/<n> -F body=@<file>`, then read it back; below v2.78.0, `gh pr edit` silently no-ops ([PATCHING.md](PATCHING.md#github-cli)).
 - **Gate attestation** (#427): `.skills/attest-local-gate` is `on`, so `push.sh` refuses an unclean or failing tree and posts `gate/local` = `success` on the pushed head. `gh` has no login here: export `GH_TOKEN` first, or it prints `ATTESTATION NOT POSTED`. It is evidence, never a required check, and never posted by hand.
 - **CI** (#470, `ci.yml`): `gate` (pre-commit + vitest) always; `test` (Postgres, full suite) skips on an attested head, else always runs (merge commits, bot/fork PRs, dispatch, daily schedule). Host-only tests skip on the runner, so green never vouches for them. Guards: `tests/ci/test_gate_workflow.py`, `test_ci_attestation.py`. The PAT can't dispatch it (403).
 - **Merge**: `.skills/pr_merge` is `on-green` (#470): the PR pass merges once CI is green. Merge commit only. Ruleset `27848845` on `main` refuses direct pushes, force pushes and deletion, with no bypass, and allows only the `merge` method.

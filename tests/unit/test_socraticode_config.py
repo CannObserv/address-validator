@@ -65,9 +65,15 @@ EXTRA_EXTENSIONS = ".service,.timer,.conf,.default"
 #: The built-in extensions infra/ uses (constants.js SUPPORTED_EXTENSIONS).
 INFRA_BUILTIN_SUFFIXES = {".py", ".sh", ".json"}
 
-#: Tracked infra/ files the index cannot see: no extension to name, and the
-#: server's content detection does not recognise apt preferences.
-INFRA_UNINDEXED = {"infra/apt-preferences.d/address-validator"}
+#: Tracked infra/ files the index cannot see: apt preferences have no extension
+#: to name, and the server's content detection does not recognise them. The gh
+#: origin's key and one-stanza source (#489) are nothing to search for.
+INFRA_UNINDEXED = {
+    "infra/apt-keyrings/githubcli-archive-keyring.asc",
+    "infra/apt-preferences.d/address-validator",
+    "infra/apt-preferences.d/github-cli",
+    "infra/apt-sources.d/github-cli.sources",
+}
 
 #: Everywhere a variable could reach the MCP server's environment on this host.
 #: /etc/address-validator/.env is absent on purpose: only systemd loads it.
