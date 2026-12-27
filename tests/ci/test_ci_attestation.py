@@ -17,9 +17,12 @@ import re
 import shlex
 from itertools import pairwise
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
+
+from tests.conftest import TEST_CACHE_DSN
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "ci.yml"
 REPO = "CannObserv/address-validator"
@@ -216,7 +219,8 @@ def test_test_runs_the_whole_suite_against_postgres(ci: dict) -> None:
 
 def test_postgres_starts_from_a_step_before_anything_needs_it(ci: dict) -> None:
     """`services:` takes one image, so one registry's refusal fails the job
-    before any step (#508). Its credentials are tests/conftest.py's."""
+    before any step (#508). The suite connects with TEST_CACHE_DSN, so the
+    container is held to it."""
     with_services = sorted(job_id for job_id, job in ci["jobs"].items() if "services" in job)
     assert not with_services, f"start it with scripts/ci_service.sh: {with_services}"
     steps = ci["jobs"]["test"]["steps"]
@@ -229,11 +233,12 @@ def test_postgres_starts_from_a_step_before_anything_needs_it(ci: dict) -> None:
     options = list(pairwise(words))
     assert ("--image", "postgres:16") in options
     assert ("--name", "postgres") in options
-    assert ("--publish", "5432:5432") in options
+    dsn = urlsplit(TEST_CACHE_DSN)
+    assert ("--publish", f"{dsn.port or 5432}:5432") in options
     assert {value for option, value in options if option == "--env"} == {
-        "POSTGRES_USER=address_validator",
-        "POSTGRES_PASSWORD=address_validator_dev",
-        "POSTGRES_DB=address_validator_test",
+        f"POSTGRES_USER={dsn.username}",
+        f"POSTGRES_PASSWORD={dsn.password}",
+        f"POSTGRES_DB={dsn.path.removeprefix('/')}",
     }
 
 
