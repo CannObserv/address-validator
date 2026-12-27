@@ -242,7 +242,7 @@ def test_postgres_starts_from_a_step_before_anything_needs_it(ci: dict) -> None:
     }
 
 
-def test_a_failed_run_prints_postgress_log_last(ci: dict) -> None:
+def test_a_failed_run_prints_the_postgres_log_last(ci: dict) -> None:
     """`services:` printed it when the job ended; a step has to ask."""
     last = ci["jobs"]["test"]["steps"][-1]
     assert last["run"] == "docker logs postgres"
