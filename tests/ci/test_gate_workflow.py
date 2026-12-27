@@ -83,8 +83,8 @@ PROVISIONING = re.compile(r"^(uv sync( --[\w-]+( [\w.-]+)?)*|npm ci)$")
 # Hub fails at "Initialize containers", before any step runs. A
 # required check then goes red having tested nothing, and blocks the merge until
 # a re-run (gregoryfoster/skills#793). Credentials don't help: they ask the same
-# service. Pull from another registry: for an Official Image,
-# public.ecr.aws/docker/library/<name> serves the same one.
+# service. Start a service container with scripts/ci_service.sh, which has two
+# other registries to pull from: either one alone can refuse too (#508).
 DOCKER_HUB = {
     "docker.io",
     "index.docker.io",
@@ -95,7 +95,7 @@ DOCKER_HUB = {
 DOCKER_HUB_ALLOWED: set[str] = set()
 HUB_ADVICE = (
     "pulled from Docker Hub, whose auth outages fail the job before any step "
-    "runs; use another registry or name it in DOCKER_HUB_ALLOWED"
+    "runs; start it with scripts/ci_service.sh, or name it in DOCKER_HUB_ALLOWED"
 )
 
 
