@@ -12,7 +12,7 @@
 # hook's PRs, a fork's, a manual run and the daily schedule. `gate` always
 # runs. gate/local itself is never a required check.
 #
-# Guarded by tests/ci/test_gate_workflow.py (job shape, provisioning, lock)
+# Guarded by tests/ci/test_gate_workflow.py (job shape, provisioning, lock, images)
 # and tests/ci/test_ci_attestation.py (the `if:`s, evaluated per trigger).
 name: CI
 
@@ -116,21 +116,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    # tests/conftest.py's TEST_CACHE_DSN is a constant the schema-drift test
-    # imports, so the container matches it rather than an env override. The
-    # host runs 16. Google's mirror of the official image: an anonymous Docker
-    # Hub pull is rate-limited on shared runners (CannObserv/processor#43).
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:16
-        env:
-          POSTGRES_USER: address_validator
-          POSTGRES_PASSWORD: address_validator_dev
-          POSTGRES_DB: address_validator_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U address_validator -d address_validator_test"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,6 +126,21 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync
+      # A step, not `services:`, which takes one image: when its registry
+      # refuses the pull, the job fails before any step (#508). The script
+      # tries mirror.gcr.io, then ECR Public, and returns once the server is
+      # healthy. It is the vendored skill's: never edited here.
+      # tests/conftest.py's TEST_CACHE_DSN is a constant the schema-drift test
+      # imports, so the container matches it rather than an env override. The
+      # host runs 16.
+      - name: start Postgres
+        id: postgres
+        run: >-
+          bash "$GITHUB_WORKSPACE/scripts/ci_service.sh" --image postgres:16 --name postgres
+          --publish 5432:5432
+          --env POSTGRES_USER=address_validator --env POSTGRES_PASSWORD=address_validator_dev
+          --env POSTGRES_DB=address_validator_test
+          --health-cmd "pg_isready -h 127.0.0.1 -U address_validator -d address_validator_test"
       # Migration replay from empty; the drift fixture would also run it.
       # alembic.ini's URL is a placeholder: env.py reads the DSN (conftest's).
       - run: uv run alembic upgrade head
@@ -153,3 +153,8 @@ jobs:
           PGPASSWORD: address_validator_dev
       # -rs: the skip reasons, so a host-only test is never read as covered.
       - run: uv run pytest -rs
+      # `services:` printed the server's log when the job ended; a step doesn't.
+      # If the start itself failed, the script has already printed it.
+      - name: Postgres's log
+        if: ${{ failure() && steps.postgres.outcome == 'success' }}
+        run: docker logs postgres
