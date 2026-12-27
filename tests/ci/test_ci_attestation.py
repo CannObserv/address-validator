@@ -14,6 +14,8 @@ reads a status on a tag or a schedule, so dropping those clauses would pass it.
 """
 
 import re
+import shlex
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -210,13 +212,36 @@ def test_test_runs_the_whole_suite_against_postgres(ci: dict) -> None:
     pytest_runs = [r for r in runs if "pytest" in r]
     assert pytest_runs == ["uv run pytest -rs"]
     assert "uv run alembic upgrade head" in runs
-    postgres = test["services"]["postgres"]
-    assert postgres["image"].endswith("postgres:16")
-    assert postgres["env"] == {
-        "POSTGRES_USER": "address_validator",
-        "POSTGRES_PASSWORD": "address_validator_dev",
-        "POSTGRES_DB": "address_validator_test",
+
+
+def test_postgres_starts_from_a_step_before_anything_needs_it(ci: dict) -> None:
+    """`services:` takes one image, so one registry's refusal fails the job
+    before any step (#508). Its credentials are tests/conftest.py's."""
+    with_services = sorted(job_id for job_id, job in ci["jobs"].items() if "services" in job)
+    assert not with_services, f"start it with scripts/ci_service.sh: {with_services}"
+    steps = ci["jobs"]["test"]["steps"]
+    ids = [step.get("id") for step in steps]
+    runs = [step.get("run", "") for step in steps]
+    start = ids.index("postgres")
+    assert start < runs.index("uv run alembic upgrade head")
+    words = shlex.split(runs[start])
+    assert words[:2] == ["bash", "$GITHUB_WORKSPACE/scripts/ci_service.sh"]
+    options = list(pairwise(words))
+    assert ("--image", "postgres:16") in options
+    assert ("--name", "postgres") in options
+    assert ("--publish", "5432:5432") in options
+    assert {value for option, value in options if option == "--env"} == {
+        "POSTGRES_USER=address_validator",
+        "POSTGRES_PASSWORD=address_validator_dev",
+        "POSTGRES_DB=address_validator_test",
     }
+
+
+def test_a_failed_run_prints_postgress_log_last(ci: dict) -> None:
+    """`services:` printed it when the job ended; a step has to ask."""
+    last = ci["jobs"]["test"]["steps"][-1]
+    assert last["run"] == "docker logs postgres"
+    assert _if(last).strip() == "failure() && steps.postgres.outcome == 'success'"
 
 
 def test_triggers_and_concurrency(ci: dict) -> None:
