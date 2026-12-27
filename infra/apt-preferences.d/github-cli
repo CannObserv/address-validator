@@ -1,0 +1,11 @@
+# GitHub's apt origin, scoped to gh (#489). Same two pins as the origins in
+# ./address-validator; a file of its own because it is installed with its source
+# and key. The gh pin is required: at the catch-all's 100, Ubuntu's 2.45.0 wins
+# at 500. Install: docs/PATCHING.md.
+Package: *
+Pin: origin cli.github.com
+Pin-Priority: 100
+
+Package: gh
+Pin: origin cli.github.com
+Pin-Priority: 600

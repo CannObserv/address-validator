@@ -42,6 +42,7 @@ docs/usps-pub28.md: "Spec version used by this project", "Pub 28 sections refere
 # --- Dependencies, deployment, agent tooling ---
 docs/DEPENDENCY-POLICY.md: "Python (uv + pyproject.toml)", "JavaScript (npm + package.json)" — pin rules and lockfile pairing (pyproject.toml, uv.lock, package.json, package-lock.json)
 docs/DEPLOYMENT.md: "Common operations", "Port map", "Database maintenance scripts", "Env file locations", "CORS" — units, ops scripts, env (infra/, scripts/, main.py)
+docs/PATCHING.md: "The weekly run", "GitHub CLI" — the patching knob, needrestart, the gh apt origin (infra/, .skills/patching-hosts)
 docs/TIMERS.md: "Scheduled timers" — every timer's install, schedule, alerting and journal queries (infra/)
 docs/HOST-MEMORY.md: "Reservations", "earlyoom: kept, for libpostal", "Don't install a SocratiCode server at launch", "SocratiCode's store: co-index (GH #381)" — memory reservations, OOM ordering, earlyoom's victim order, SocratiCode launch pins, the shared store, its re-index and the way back (infra/)
 docs/SKILLS.md: every vendored skill and its trigger (skills/, .claude/, .gitmodules)

@@ -12,6 +12,7 @@ Shape from CannObserv/broker's ``tests/deploy/test_patching_knob.py``.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 import shlex
@@ -35,6 +36,16 @@ PUBLIC_CALLERS = {"CannObserv/power-map", "CannObserv/wslcb-licensing-tracker"}
 FOLLOWED = {
     "deb.nodesource.com": {"nodejs"},
     "pkgs.tailscale.com": {"tailscale", "tailscale-archive-keyring"},
+    "cli.github.com": {"gh"},
+}
+#: The gh origin (#489): installed together, or the origin is unpinned or unsigned.
+GH_PREFS = INFRA / "apt-preferences.d" / "github-cli"
+GH_SOURCE = INFRA / "apt-sources.d" / "github-cli.sources"
+GH_KEY = INFRA / "apt-keyrings" / "githubcli-archive-keyring.asc"
+GH_INSTALLED = {
+    GH_PREFS: Path("/etc/apt/preferences.d/github-cli"),
+    GH_SOURCE: Path("/etc/apt/sources.list.d/github-cli.sources"),
+    GH_KEY: Path("/etc/apt/keyrings/githubcli-archive-keyring.asc"),
 }
 
 
@@ -652,7 +663,7 @@ def test_apt_pins_scope_each_followed_origin() -> None:
     """policy.md: a ``Package: *`` pin below 500 for the site, and each package
     the origin was added for above 500. Else the probe reports ``unscoped:`` /
     ``unpinned:``, and the maintenance lane can replace an Ubuntu package."""
-    records = _pin_records(APT_PREFS.read_text())
+    records = _pin_records("\n\n".join(p.read_text() for p in (APT_PREFS, GH_PREFS)))
     for origin, packages in FOLLOWED.items():
         mine = [r for r in records if r["Pin"] == f"origin {origin}"]
         catch_all = [int(r["Pin-Priority"]) for r in mine if r["Package"] == "*"]
@@ -668,6 +679,40 @@ def test_apt_pins_installed_match_the_repo() -> None:
     if not APT_PREFS_INSTALLED.exists():
         pytest.skip(f"{APT_PREFS_INSTALLED} not installed yet (docs/DEPLOYMENT.md)")
     assert APT_PREFS_INSTALLED.read_text() == APT_PREFS.read_text()
+
+
+def test_the_gh_source_is_signed_by_the_committed_key() -> None:
+    """``Signed-By`` limits the key to this one origin. It has to name the path
+    the key is installed at, or apt refuses the origin."""
+    lines = [ln for ln in GH_SOURCE.read_text().splitlines() if ln and not ln.startswith("#")]
+    assert dict(ln.split(": ", 1) for ln in lines) == {
+        "Types": "deb",
+        "URIs": "https://cli.github.com/packages",
+        "Suites": "stable",
+        "Components": "main",
+        "Architectures": "amd64",
+        "Signed-By": str(GH_INSTALLED[GH_KEY]),
+    }
+
+
+def test_the_gh_key_is_the_published_one() -> None:
+    """The checksum cli/cli's docs/install_linux.md lists. If GitHub publishes a
+    new key, check its fingerprints there before changing this."""
+    assert hashlib.sha256(GH_KEY.read_bytes()).hexdigest() == (
+        "cec6e9ed82d3949ca5f4428cc968b41ef5e7416cb3653cdfc2a421977663bbfd"
+    )
+
+
+def test_the_gh_origin_installed_matches_the_repo() -> None:
+    """All three files or none: a source without its pins lets the origin
+    replace Ubuntu packages, and pins without a source do nothing."""
+    if socket.gethostname() != HOST:
+        pytest.skip("host state")
+    if not any(path.exists() for path in GH_INSTALLED.values()):
+        pytest.skip("the gh origin is not installed yet (docs/PATCHING.md)")
+    for ours, installed in GH_INSTALLED.items():
+        assert installed.exists(), f"{installed} is missing"
+        assert installed.read_bytes() == ours.read_bytes(), installed
 
 
 def test_unit_scripts_are_absolute_so_the_restarter_scan_can_read_them() -> None:
