@@ -138,12 +138,20 @@ exit code:** any anomaly exits 1 and comments on GH #155 (closed), and every run
 
 **Restore** `VALIDATION_PROVIDER=usps,google` and restart.
 
-Then purge the cached `undetermined` rows as in
-[Adding a fallback provider to a single-provider config](#fallback-chain-internals)
-(GH #262). Google-only caches every complete US verdict without a DPV code as
-`undetermined`, and with no chain no warning keeps them out of the cache, so
-without the purge they are served for up to `VALIDATION_CACHE_TTL_DAYS` and
-USPS is never asked.
+Then purge what Google-only cached without a DPV code (`undetermined`, `invalid`, `not_found`;
+GH #262). With no chain, nothing keeps those answers out of the cache, so USPS would not be asked
+about them for up to `VALIDATION_CACHE_TTL_DAYS`. Set the gap's start, pointers first:
+
+```sql
+-- sudo -u postgres psql -d address_validator
+\set gap '2026-08-02 16:00+00'
+BEGIN;
+CREATE TEMP TABLE gap_rows ON COMMIT DROP AS SELECT canonical_key FROM validated_addresses
+  WHERE provider = 'google' AND country = 'US' AND dpv_match_code IS NULL AND validated_at >= :'gap';
+DELETE FROM query_patterns WHERE canonical_key IN (SELECT canonical_key FROM gap_rows);
+DELETE FROM validated_addresses WHERE canonical_key IN (SELECT canonical_key FROM gap_rows);
+COMMIT;
+```
 
 During a Google-only gap: `validation.provider="google"` on all rows,
 DPV codes still populated via CASS (`enableUspsCass: true`), Google daily
