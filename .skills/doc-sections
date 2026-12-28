@@ -30,6 +30,7 @@ CHANGELOG.md: "[Unreleased]" — user-visible API changes (models.py, routers/, 
 # --- Module map and risk table ---
 docs/ARCHITECTURE.md: "Request flow", "Key modules" — route + middleware chain, module map incl. db/tables.py's table list and canada_post_data/ (routers/, services/, middleware/, core/, logging_filter.py, db/tables.py, canada_post_data/)
 docs/SENSITIVE-AREAS.md: per-module risk rows, incl. per-migration rows and db/engine.py, which loads alembic.ini to migrate at startup — what breaks silently (routers/, services/, middleware/, core/, db/tables.py, alembic/, alembic.ini)
+docs/SENSITIVE-AREAS-ADMIN.md: per-module risk rows for the admin dashboard and training batches — what breaks silently (routers/admin/, services/training_batches.py)
 docs/SENSITIVE-AREAS-INFRA.md: per-module risk rows for units, memory drop-ins and ops scripts — what breaks silently (infra/)
 
 # --- Single-source-of-truth catalogues ---

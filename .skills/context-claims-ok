@@ -4,3 +4,16 @@
 docs/DEPLOYMENT.md :: retarget :: #scheduled-timers
 # Same CR round: the repo .env holds every GH_TOKEN* PAT, not only GH_TOKEN (see context-loss-ok).
 docs/DEPLOYMENT.md :: disproven :: GH_TOKEN
+
+# 2026-12-28, GH #516: names that lived only in the false `factory.py` lines, and the retired
+# canary's crontab schedule (`crontab -l` has no such entry). Evidence: context-loss-ok, same date.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+disproven :: factory.py
+disproven :: USPSProvider
+disproven :: GoogleProvider
+disproven :: _usps_provider
+disproven :: _google_provider
+disproven :: _http_client
+disproven :: _caching_provider
+disproven :: 23 16 7-8 8 *
+# @run end
