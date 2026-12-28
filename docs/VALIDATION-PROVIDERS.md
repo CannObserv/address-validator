@@ -137,9 +137,14 @@ no DB writes), both vendored spec checksums and the portal's spec links. **Judge
 exit code:** any anomaly exits 1 and comments on GH #155 (closed), and every run from 2026-08-07 to
 2026-10-09 flagged a new portal link, which is not an outage.
 
-**Restore** `VALIDATION_PROVIDER=usps,google` and restart.
+**Restore**, then repeat step 2 and expect `provider=usps,google`:
 
-Then purge what Google-only cached without a DPV code (`undetermined`, `invalid`, `not_found`;
+```bash
+sudo sed -i 's/^VALIDATION_PROVIDER=.*/VALIDATION_PROVIDER=usps,google/' /etc/address-validator/.env
+sudo systemctl restart address-validator
+```
+
+Only after that restart, purge what Google-only cached without a DPV code (`undetermined`, `invalid`, `not_found`;
 GH #262). With no chain, nothing keeps those answers out of the cache, so USPS would not be asked
 about them for up to `VALIDATION_CACHE_TTL_DAYS`. Set the gap's start, pointers first:
 
