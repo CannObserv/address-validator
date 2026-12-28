@@ -119,8 +119,12 @@ sudo systemctl restart address-validator
 curl -s http://localhost:8000/api/v2/health | jq .
 ```
 
-**Check that USPS answers again** with the canary, `scripts/usps_canary.sh`. Nothing schedules it;
-run it by hand:
+**When to restore** depends on why USPS is off:
+
+- **Billing:** once billing is resolved. The canary can't show that: it passed minutes before the
+  2026-08-02 switch-off. Don't run it during a freeze; each run makes a billable USPS call.
+- **Rejected credentials:** once a canary run logs `oauth: ok` and `address: ok`. Nothing schedules
+  `scripts/usps_canary.sh`; run it by hand:
 
 ```bash
 /home/exedev/address-validator/scripts/usps_canary.sh
@@ -128,10 +132,9 @@ tail /home/exedev/address-validator/scratch/usps-canary.log
 ```
 
 It reads the production credentials itself and probes OAuth, a live `/address` call (cache bypassed,
-no DB writes), both vendored spec checksums and the portal's spec links. On any anomaly it exits 1
-and comments on GH #155, which is closed. **Judge by the log, not the exit code:** `oauth: ok` and
-`address: ok` mean USPS is back. A `portal: new spec links` line alone is not an outage; every run
-from 2026-08-07 to 2026-10-09 logged one.
+no DB writes), both vendored spec checksums and the portal's spec links. **Judge by the log, not the
+exit code:** any anomaly exits 1 and comments on GH #155 (closed), and every run from 2026-08-07 to
+2026-10-09 flagged a new portal link, which is not an outage.
 
 **Restore** `VALIDATION_PROVIDER=usps,google` and restart.
 
