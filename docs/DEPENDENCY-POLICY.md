@@ -35,7 +35,7 @@ An advisory whose only fix is past a major bound is a decision, not an upgrade. 
 
 ## JavaScript (npm + package.json)
 
-The admin dashboard's JS toolchain (ESLint, Prettier, Vitest, jsdom) is dev-only — no JS ships to a request path. Because nothing reaches runtime, the JS devDep rules are intentionally looser than the Python rules: caret ranges (`^X.Y.Z`) on devDeps are acceptable risk here, where they would not be in `pyproject.toml`. The Node runtime itself is enforced (via `engine-strict=true`) and pinned to an exact patch across `.nvmrc` / `.node-version` — see below.
+The admin dashboard's JS toolchain (ESLint, Prettier, Vitest, jsdom) is dev-only. One JS dependency does reach production: htmx, a file in `static/admin/vendor/` that `package.json` does not list, so neither Dependabot nor `npm audit` sees it (#530). Because nothing in `package.json` reaches runtime, the JS devDep rules are intentionally looser than the Python rules: caret ranges (`^X.Y.Z`) on devDeps are acceptable risk here, where they would not be in `pyproject.toml`. The Node runtime itself is enforced (via `engine-strict=true`) and pinned to an exact patch across `.nvmrc` / `.node-version` — see below.
 
 ### Node runtime floor
 
