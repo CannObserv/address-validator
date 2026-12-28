@@ -99,4 +99,5 @@ src/address_validator/services/validation/_helpers.py :: # docs/VALIDATION-PROVI
 tests/unit/test_validation_status_catalogue.py :: ``docs/VALIDATION-PROVIDERS.md`` (must equal the DPV→status map, GH #253).
 tests/unit/test_validation_status_catalogue.py :: in ``docs/VALIDATION-PROVIDERS.md``."""
 tests/unit/test_validation_status_catalogue.py :: "docs/VALIDATION-PROVIDERS.md DPV status mapping diverges from _DPV_TO_STATUS"
+scripts/usps_canary.sh :: # in docs/VALIDATION-PROVIDERS.md says.
 # @run end

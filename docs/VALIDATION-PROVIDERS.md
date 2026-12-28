@@ -61,7 +61,10 @@ VALIDATION_PROVIDER=usps
 VALIDATION_PROVIDER=usps,google
 ```
 
-When a provider is rate-limited (HTTP 429 after all retries), the next provider in the comma-separated list is tried. If all providers are exhausted, the `/api/v2/validate` endpoint returns HTTP 429 with a `Retry-After` header (see [Retry-After on exhaustion](#retry-after-on-exhaustion)). The chain also moves on after a 400 or an `undetermined` answer; see [Fallback chain internals](#fallback-chain-internals).
+The chain tries the next provider when one is rate-limited, over quota or failing, or answers 400 or
+`undetermined` ([Fallback chain internals](#fallback-chain-internals)). If none answers and at least one
+failed transiently, `/api/v2/validate` returns HTTP 429 with `Retry-After`
+([Retry-After on exhaustion](#retry-after-on-exhaustion)).
 
 ## USPS provider
 
@@ -74,8 +77,8 @@ When a provider is rate-limited (HTTP 429 after all retries), the next provider 
   `node skills-vendor/gregoryfoster-skills/skills/init-socraticode/scripts/mcp-driver.mjs validate-manifest .`
   then re-run `codebase_context_index`.
 - Auth: OAuth2 client credentials. Token cached 55 min in-process (`asyncio.Lock` prevents concurrent refresh races).
-- Rate limit: multi-window quota guard — per-second soft window (default 5 req/s), per-day soft
-  window (default 10 000/day). Configurable via `USPS_RATE_LIMIT_RPS` and `USPS_DAILY_LIMIT`.
+- Rate limit: multi-window quota guard — soft per-second (`USPS_RATE_LIMIT_RPS`) and per-day
+  (`USPS_DAILY_LIMIT`) windows.
 - 429 retry: up to 3 retries with `Retry-After` header support; falls back to exponential backoff (1 s base, ×2 per attempt + jitter).
 - Register at https://developer.usps.com.
 
@@ -97,13 +100,10 @@ to Google shows as `google`) within ~1%. No rate limits are published.
 
 ### Enhanced Addresses API: gap runbook
 
-Since 2026-08-01 USPS requires a signed Addressing API License Agreement, an Order Form and an
-Enterprise Payment System (EPS) account, and bills by usage. Our license was executed 2026-07-06.
-Design doc: `docs/plans/2026-07-02-usps-enhanced-api-switch-design.md`.
-
-Production runs the Enhanced spec (v3.3.1, vendored at `docs/usps-enhanced-addresses-v3r2.yaml`):
-same servers and `/address` path as before, `DPVConfirmation`/`vacant` retained, so the provider
-needed no changes. New
+Since 2026-08-01 USPS requires a signed license agreement, an order form and an Enterprise Payment
+System (EPS) account, and bills by usage. Our license was executed 2026-07-06. Design doc:
+`docs/plans/2026-07-02-usps-enhanced-api-switch-design.md`. The Enhanced spec (v3.3.1) kept the servers,
+the `/address` path and `DPVConfirmation`/`vacant`, so the provider needed no changes. New
 `additionalInfo` indicators are recon targets (GH #122).
 
 **Switch to Google-only** when USPS rejects our OAuth credentials (401/403 → `ProviderBadRequestError`,
@@ -134,8 +134,7 @@ tail /home/exedev/address-validator/scratch/usps-canary.log
 
 It reads the production credentials itself and probes OAuth, a live `/address` call (cache bypassed,
 no DB writes), both vendored spec checksums and the portal's spec links. **Judge by the log, not the
-exit code:** any anomaly exits 1 and comments on GH #155 (closed), and every run from 2026-08-07 to
-2026-10-09 flagged a new portal link, which is not an outage.
+exit code:** any anomaly, even a new portal link, exits 1 and comments on GH #155 (closed).
 
 **Restore**, then repeat step 2 and expect `provider=usps,google`:
 
@@ -144,9 +143,9 @@ sudo sed -i 's/^VALIDATION_PROVIDER=.*/VALIDATION_PROVIDER=usps,google/' /etc/ad
 sudo systemctl restart address-validator
 ```
 
-Only after that restart, purge what Google-only cached without a DPV code (`undetermined`, `invalid`, `not_found`;
-GH #262). With no chain, nothing keeps those answers out of the cache, so USPS would not be asked
-about them for up to `VALIDATION_CACHE_TTL_DAYS`. Set the gap's start, pointers first:
+Only after that restart, purge what Google-only cached without a DPV code (`undetermined`, `invalid`,
+`not_found`; GH #262). Otherwise USPS isn't asked about those for up to `VALIDATION_CACHE_TTL_DAYS`.
+Set `gap` to when the gap began:
 
 ```sql
 -- sudo -u postgres psql -d address_validator
@@ -171,10 +170,9 @@ quota (default 160/day) becomes the binding limit — watch for
   - `roles/addressvalidation.user` — call the Address Validation API
   - `roles/cloudquotas.viewer` — read quota limits at startup
   - `roles/monitoring.viewer` — read current usage from Cloud Monitoring
-- Rate limit: multi-window quota guard — per-minute soft window (default 5 req/min), per-day
-  window with fixed midnight PT reset (not rolling 86400 s). Daily limit discovered from
-  the Cloud Quotas API; `GOOGLE_DAILY_LIMIT` is only the fallback when that fails. Configurable via `GOOGLE_RATE_LIMIT_RPM`
-  and `GOOGLE_DAILY_LIMIT`.
+- Rate limit: multi-window quota guard — soft per-minute window (`GOOGLE_RATE_LIMIT_RPM`) and a per-day
+  window with fixed midnight PT reset (not rolling 86400 s). The daily limit is discovered from the
+  Cloud Quotas API; `GOOGLE_DAILY_LIMIT` is the fallback when none is found.
 - 429 retry: same retry/backoff policy as USPS (up to 3 retries, `Retry-After` + exponential backoff).
 - Populates `latitude`/`longitude`. Surfaces three verdict flags as warnings.
 - Component source (GH #263): with a CASS DPV code the fields come from `uspsData.standardizedAddress` and `components` is `spec: "usps-pub28"`. Without one (non-CASS fallback, and all non-US answers) they are Google's `postalAddress` text — mixed case, Google's own abbreviations (`Hbr`, `WA-28`) — so `components` is `spec: "raw"`, `spec_version: "1"`. The client reports the source as `cass_standardized`; the provider labels from it, never from the country. On the US non-CASS path the ZIP+4 extension is dropped: Google echoes the input's (`-0000`, or the ZIP's last four digits) and nothing verified it.
@@ -184,7 +182,7 @@ quota (default 160/day) becomes the binding limit — watch for
 
 ## Cache TTL
 
-`VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider. Set to `0` to disable expiry (entries live indefinitely; backward-compatible opt-out).
+`VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider.
 
 The TTL is checked against `validated_addresses.validated_at`, which records when a live provider last returned and stored this canonical result. This timestamp is **not** refreshed by cache hits — a frequently-queried entry still expires after `VALIDATION_CACHE_TTL_DAYS` days.
 

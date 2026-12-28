@@ -147,4 +147,21 @@ tighten :: live `/address` call (cache bypassed, no DB writes), both vendored sp
 tighten :: checksums, and portal spec links; comments on GH #155 on anomaly. Remove the
 tighten :: If USPS starts rejecting our OAuth credentials (401/403 → `ProviderBadRequestError`,
 tighten :: # per-probe detail in /home/exedev/address-validator/scratch/usps-canary.log
+# CR 2: purging only `undetermined` was not enough. Google-only also caches US `invalid`/`not_found` with
+# no DPV code (google_client.py `_verdict_to_status`), which chain_provider.py treats as weak and asks USPS about.
+disproven :: Then purge the cached `undetermined` rows as in
+disproven :: [Adding a fallback provider to a single-provider config](#fallback-chain-internals)
+disproven :: (GH #262). Google-only caches every complete US verdict without a DPV code as
+disproven :: `undetermined`, and with no chain no warning keeps them out of the cache, so
+disproven :: without the purge they are served for up to `VALIDATION_CACHE_TTL_DAYS` and
+disproven :: USPS is never asked.
+# CR 3: health never names the provider, so the step now reads it from the journal too.
+tighten :: # 2. Verify
+# Paying for the longer runbook: repeats of the env var table's defaults and of "Fallback chain internals".
+tighten :: When a provider is rate-limited (HTTP 429 after all retries), the next provider in the comma-separated list is tried. If all providers are exhausted, the `/api/v2/validate` endpoint returns HTTP 429 with a `Retry-After` header (see [Retry-After on exhaustion](#retry-after-on-exhaustion)). The chain also moves on after a 400 or an `undetermined` answer; see [Fallback chain internals](#fallback-chain-internals).
+tighten :: - Rate limit: multi-window quota guard — per-second soft window (default 5 req/s), per-day soft
+tighten :: window (default 10 000/day). Configurable via `USPS_RATE_LIMIT_RPS` and `USPS_DAILY_LIMIT`.
+tighten :: - Rate limit: multi-window quota guard — per-minute soft window (default 5 req/min), per-day
+tighten :: and `GOOGLE_DAILY_LIMIT`.
+tighten :: `VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider. Set to `0` to disable expiry (entries live indefinitely; backward-compatible opt-out).
 # @run end
