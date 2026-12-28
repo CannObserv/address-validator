@@ -67,7 +67,11 @@ def a11y_min_controls() -> int:
 
 
 def _failed(unsure: str) -> re.Pattern[str]:
-    """Match what status.js says after a 500 and after a dropped connection."""
+    """Match what status.js says after a 500 and after a dropped connection.
+
+    The guard takes one pattern for both, so it can't tell a swapped reason:
+    ``tests/js/status.test.js`` checks which failure gets which.
+    """
     why = r"(The server had a problem \(error 500\)|Couldn't reach the server)"
     return re.compile(rf"Failed: {why}\. {re.escape(unsure)}")
 
