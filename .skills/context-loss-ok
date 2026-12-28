@@ -165,3 +165,16 @@ tighten :: - Rate limit: multi-window quota guard — per-minute soft window (de
 tighten :: and `GOOGLE_DAILY_LIMIT`.
 tighten :: `VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider. Set to `0` to disable expiry (entries live indefinitely; backward-compatible opt-out).
 # @run end
+# Same issue, after the review: the gap runbook moved to docs/USPS-GAP-RUNBOOK.md, and the Enhanced spec
+# was re-vendored under the name USPS publishes now, which the canary's list also has to carry.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+retarget :: the Enhanced spec live in production is `docs/usps-enhanced-addresses-v3r2.yaml`.
+tighten :: **Vendoring a new spec revision is a two-file change** — add/replace the YAML *and*
+tighten :: During a Google-only gap: `validation.provider="google"` on all rows,
+# @run end
+# @run base=fe2e04e5fc65 file=AGENTS.md
+retarget :: - Vendored USPS OpenAPI specs: [standard](docs/usps-addresses-v3r2_4.yaml), [Enhanced](docs/usps-enhanced-addresses-v3r2.yaml)
+index :: - [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md) — provider env vars, DPV→status map, quotas
+# A second link to a doc the index already links; it pays for the runbook's index entry.
+tighten :: - Google provider uses ADC — no API key; IAM roles → [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md)
+# @run end

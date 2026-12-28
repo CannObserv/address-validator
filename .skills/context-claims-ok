@@ -18,3 +18,10 @@ disproven :: _http_client
 disproven :: _caching_provider
 disproven :: 23 16 7-8 8 *
 # @run end
+# Same issue: the Enhanced spec is now vendored as usps-addresses-v3r2_5.yaml, the name USPS publishes.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+retarget :: docs/usps-enhanced-addresses-v3r2.yaml
+# @run end
+# @run base=fe2e04e5fc65 file=AGENTS.md
+retarget :: usps-enhanced-addresses-v3r2.yaml
+# @run end

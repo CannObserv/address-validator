@@ -37,6 +37,7 @@ docs/SENSITIVE-AREAS-INFRA.md: per-module risk rows for units, memory drop-ins a
 docs/WARNINGS.md: "Catalogue" — warning strings (core/warnings.py)
 docs/VALIDATION-STATUS.md: "Catalogue" — status vocabulary (core/validation_status.py, db/tables.py CheckConstraint, alembic/)
 docs/VALIDATION-PROVIDERS.md: "Full env var reference", "DPV status mapping", "Pipeline-version invalidation (#145)", "Fallback chain internals" — provider env vars and behaviour (services/validation/, core/pipeline_version.py)
+docs/USPS-GAP-RUNBOOK.md: "Switch to Google-only", "When to restore", "Restore" — the commands, log lines, canary and purge SQL it quotes (services/validation/, scripts/, db/tables.py)
 docs/LOGGING.md: "Request correlation", "Event table", "Pinned loggers — a PII guard, not a noise filter" — request_id injection, event levels, PII policy (logging_filter.py, core/logging.py, middleware/)
 docs/usps-pub28.md: "Spec version used by this project", "Pub 28 sections referenced in this codebase" — Pub 28 edition and table provenance (usps_data/)
 

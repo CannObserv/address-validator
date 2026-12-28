@@ -2,8 +2,8 @@
 # USPS Enhanced Addresses API switch canary — GH #155.
 #
 # Written for the 2026-08-01 licensing switch; the crontab watch ended
-# 2026-08-08 and nothing schedules it now. Run it by hand, as the gap runbook
-# in docs/VALIDATION-PROVIDERS.md says. Each run makes a billable USPS call.
+# 2026-08-08 and nothing schedules it now. Run it by hand, as
+# docs/USPS-GAP-RUNBOOK.md says. Each run makes a billable USPS call.
 #
 # Probes (all bypass the service cache; nothing is written to the prod DB):
 #   1. OAuth2 token endpoint with production creds
@@ -63,7 +63,7 @@ if [ -n "$TOKEN" ]; then
   note "oauth: ok"
 else
   note "oauth: FAIL"
-  ANOMALIES+=("OAuth token probe FAILED — creds rejected or endpoint unreachable (see gap runbook in docs/VALIDATION-PROVIDERS.md)")
+  ANOMALIES+=("OAuth token probe FAILED — creds rejected or endpoint unreachable (see docs/USPS-GAP-RUNBOOK.md)")
 fi
 
 # 2. Direct address validation (USPS HQ; public address, no PII)
@@ -123,7 +123,7 @@ if [ ${#ANOMALIES[@]} -gt 0 ] || [ "$(date -u +%m-%d)" = "08-01" ]; then
     else
       for a in "${ANOMALIES[@]}"; do echo "- :warning: $a"; done
       echo
-      echo 'Log: `scratch/usps-canary.log` on the VM. Gap runbook: `docs/VALIDATION-PROVIDERS.md`.'
+      echo 'Log: `scratch/usps-canary.log` on the VM. Gap runbook: `docs/USPS-GAP-RUNBOOK.md`.'
     fi
   } | gh --repo CannObserv/address-validator issue comment 155 --body-file - >/dev/null &&
     note "report: commented on #155" || note "report: gh comment FAILED"

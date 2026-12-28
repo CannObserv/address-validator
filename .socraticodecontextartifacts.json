@@ -31,6 +31,11 @@
       "description": "DPV code mapping and behavioral details for USPS and Google validation providers; quota, rate-limit, and fallback semantics."
     },
     {
+      "name": "usps-gap-runbook",
+      "path": "./docs/USPS-GAP-RUNBOOK.md",
+      "description": "Operator runbook for when USPS is off or rejects our credentials: switch production to Google-only, when and how to restore, and the purge SQL. Current; the gap runbook in docs/plans is superseded."
+    },
+    {
       "name": "address-validation-research",
       "path": "./docs/research/address-validation-research.md",
       "description": "Domain research: address standards (USPS Pub 28, ISO 19160-4, Canada Post), provider landscape, parsing libraries, and design tradeoffs."

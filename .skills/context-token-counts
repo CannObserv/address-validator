@@ -3,7 +3,7 @@
 # The offline estimators prefer a file's own last exact measurement to the
 # repo-wide figure in .skills/context-token-ratio, falling back to it for a
 # file never counted exactly or since drifted far from the size recorded here.
-13598 5980 AGENTS.md
+13599 5986 AGENTS.md
 6630 2674 docs/ACCESSIBILITY.md
 12719 4849 docs/ARCHITECTURE.md
 12501 5008 docs/DEPENDENCY-POLICY.md
@@ -16,11 +16,12 @@
 13484 5448 docs/SENSITIVE-AREAS-INFRA.md
 23132 8829 docs/SENSITIVE-AREAS.md
 17628 6899 docs/SKILLS.md
-26168 9637 docs/SOCRATICODE.md
+26179 9643 docs/SOCRATICODE.md
 10154 4387 docs/STYLE.md
 6658 2802 docs/TAILNET.md
 20874 8622 docs/TIMERS.md
-24248 9987 docs/VALIDATION-PROVIDERS.md
+3245 1399 docs/USPS-GAP-RUNBOOK.md
+21332 8748 docs/VALIDATION-PROVIDERS.md
 5143 1988 docs/VALIDATION-STATUS.md
 10974 4208 docs/WARNINGS.md
-7720 3358 docs/usps-pub28.md
+7969 3467 docs/usps-pub28.md

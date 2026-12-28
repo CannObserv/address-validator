@@ -379,9 +379,9 @@ check did not run. It is not an all-clear.
 
 ### Context artifacts
 
-12 declared: this service's own OpenAPI schema (`openapi.json`, generated
-from the app and drift-tested, #276) plus 11 **documentation** artifacts —
-AGENTS.md, the two vendored USPS OpenAPI specs, Pub 28, the provider / logging /
+13 declared: this service's own OpenAPI schema (`openapi.json`, generated
+from the app and drift-tested, #276) plus 12 **documentation** artifacts —
+AGENTS.md, the two vendored USPS OpenAPI specs, Pub 28, the provider / USPS gap / logging /
 style / dependency references, the research doc, `docs/plans/`, and this file.
 No source, DB schema or migration is registered. Validate with:
 

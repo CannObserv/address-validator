@@ -89,15 +89,14 @@ docs/SOCRATICODE.md :: dropped and [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md) reco
 # The new annex's pointer back to its parent, and a pointer to the core/tls.py row, which stays in the parent.
 docs/SENSITIVE-AREAS-ADMIN.md :: `services/training_candidates.py`: [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md)
 docs/SENSITIVE-AREAS-INFRA.md :: Twin of `src/address_validator/core/tls.py` (see [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md))
-# Same run, VALIDATION-PROVIDERS.md: each hit names the DPV table or the gap runbook, and both are still there.
+# Same run, VALIDATION-PROVIDERS.md: each hit names the DPV table or the whole doc, and both are still there.
 docs/VALIDATION-STATUS.md :: [`VALIDATION-PROVIDERS.md`](VALIDATION-PROVIDERS.md), to match the DPV→status
 # @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
 .socraticodecontextartifacts.json :: "path": "./docs/VALIDATION-PROVIDERS.md",
-scripts/usps_canary.sh :: (see gap runbook in docs/VALIDATION-PROVIDERS.md)
-scripts/usps_canary.sh :: Gap runbook: `docs/VALIDATION-PROVIDERS.md`.
 src/address_validator/services/validation/_helpers.py :: # docs/VALIDATION-PROVIDERS.md.
 tests/unit/test_validation_status_catalogue.py :: ``docs/VALIDATION-PROVIDERS.md`` (must equal the DPV→status map, GH #253).
 tests/unit/test_validation_status_catalogue.py :: in ``docs/VALIDATION-PROVIDERS.md``."""
 tests/unit/test_validation_status_catalogue.py :: "docs/VALIDATION-PROVIDERS.md DPV status mapping diverges from _DPV_TO_STATUS"
-scripts/usps_canary.sh :: # in docs/VALIDATION-PROVIDERS.md says.
 # @run end
+# Same issue: the gap runbook's pointer back to the doc it was split from.
+docs/USPS-GAP-RUNBOOK.md :: [VALIDATION-PROVIDERS.md](VALIDATION-PROVIDERS.md).
