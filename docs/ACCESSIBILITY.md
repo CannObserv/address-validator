@@ -76,7 +76,7 @@ Contrast, focus styles, touch targets, ARIA patterns, icons and semantic HTML ar
 **Nobody has done the rest.** Until someone does, report each one as **not done**:
 
 - the header menu with a keyboard;
-- the Back button;
+- the Back button, by a person or in Firefox or Safari. Headless Chrome was checked on the four filter pages for htmx 2.0.11, with mocked data (2026-12-28, #530);
 - layout: zoom, narrow screens, and the status line covering the control that was pressed;
 - how the pages sound in a real screen reader.
 
