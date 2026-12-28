@@ -69,8 +69,9 @@ failed transiently, `/api/v2/validate` returns HTTP 429 with `Retry-After`
 ## USPS provider
 
 - API: USPS Addresses API v3. Spec archived at `docs/usps-addresses-v3r2_4.yaml`;
-  the Enhanced spec live in production is `docs/usps-enhanced-addresses-v3r2.yaml`.
-  **Vendoring a new spec revision is a two-file change** — add/replace the YAML *and*
+  the Enhanced spec live in production is `docs/usps-addresses-v3r2_5.yaml`.
+  **Vendoring a new spec revision is a three-file change** — add/replace the YAML, list it in
+  `VENDORED_SPECS` in `scripts/usps_canary.sh` *and*
   repoint the matching entry in `.socraticodecontextartifacts.json`. A stale path there
   is skipped silently by the SocratiCode server (short artifact count, no error), and
   blocks `mcp-driver.mjs` until `INDEX_TIMEOUT_MS`. Verify with

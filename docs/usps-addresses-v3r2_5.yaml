@@ -142,7 +142,7 @@ paths:
                 Unverifiable City and State:
                   $ref: '#/components/examples/Unverifiable-City-and-State'
                 Insufficient Address Data:
-                  $ref: '#/components/examples/Insufficient-Adddress-Data'
+                  $ref: '#/components/examples/Insufficient-Address-Data'
                 Invalid Delivery Address:
                   $ref: '#/components/examples/Invalid-Delivery-Address'
                 Multiple Addresses Found:
@@ -1265,7 +1265,7 @@ components:
           code: "404"
           message: The city and state are missing or together unverifiable.
           errors: []
-    Insufficient-Adddress-Data:
+    Insufficient-Address-Data:
       summary: The address information in the request is insufficient to match.
       description: The address information in the request is insufficient to match.
       value:

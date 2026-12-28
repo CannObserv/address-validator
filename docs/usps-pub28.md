@@ -72,6 +72,10 @@ Source: `https://developers.usps.com/sites/default/files/apidoc_specs/addresses-
 Retrieved: 2026-07-02 (r2_3/v3.2.2 retrieved 2026-03-03; r2_3→r2_4 diff is
 doc-example fixes only — no endpoint/param/schema changes)
 
+Live in production: `docs/usps-addresses-v3r2_5.yaml` (Enhanced, API version 3.3.1), the only spec the
+portal links as of 2026-12-28. It replaced the `enhanced-addresses-v3r2.yaml` copy; the two differ only
+by a spelling fix in one example's name.
+
 ### Key fields in the USPS API response (`DomesticAddress` / `Address`)
 
 The USPS API uses these field names for its standardized address output:
