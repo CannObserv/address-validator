@@ -19,8 +19,8 @@ if (stored) {
     apply(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }
 
-/* Clear page snapshots htmx saved before #500 (raw addresses included): with its
-   history cache off, htmx itself clears them only on the next filter or Back */
+/* Clear page snapshots htmx 1.x saved before #500 (raw addresses included). Nothing
+   else does: htmx 2 never touches localStorage (#530) */
 localStorage.removeItem('htmx-history-cache');
 
 /* React to OS-level changes when no manual override exists */
