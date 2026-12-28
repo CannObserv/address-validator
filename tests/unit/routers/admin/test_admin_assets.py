@@ -8,6 +8,7 @@ import hashlib
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from starlette.testclient import TestClient
@@ -77,6 +78,15 @@ def test_our_own_files_import_nothing_from_another_site() -> None:
         r"""@import|url\(\s*['"]?(?:https?:)?//|(?:from|import)\s*\(?\s*['"](?:https?:)?//"""
     )
     assert not [f.name for f in files if outside.search(f.read_text(encoding="utf-8"))]
+
+
+def test_the_503_page_loads_nothing_from_another_site(
+    client: TestClient, admin_headers: dict
+) -> None:
+    with patch.object(client.app.state, "engine", None):
+        response = client.get("/admin/", headers=admin_headers)
+    assert response.status_code == 503
+    _check(client, response.text)
 
 
 def test_vendored_files_are_the_published_ones() -> None:
