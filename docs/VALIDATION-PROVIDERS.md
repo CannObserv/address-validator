@@ -115,8 +115,9 @@ logged as `operator action required`) or has to be switched off, as in the billi
 sudo sed -i 's/^VALIDATION_PROVIDER=.*/VALIDATION_PROVIDER=google/' /etc/address-validator/.env
 sudo systemctl restart address-validator
 
-# 2. Verify
+# 2. Verify: health, then the provider in use (health never names it) — expect provider=google
 curl -s http://localhost:8000/api/v2/health | jq .
+journalctl -u address-validator -g 'validate_config: provider' -n 1 --no-pager
 ```
 
 **When to restore** depends on why USPS is off:
