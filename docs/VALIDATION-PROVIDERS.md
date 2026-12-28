@@ -334,4 +334,4 @@ geocoded lat/lng) read from Google's response. A warning string
 ## Notes
 
 - See `docs/usps-pub28.md` for USPS Pub 28 edition notes and spec version pinning.
-- `ProviderRegistry` (`services/validation/registry.py`) builds and owns the providers, their shared HTTP client and the caching wrapper. The lifespan in `main.py` creates one and keeps it on `app.state.registry`. There are no module-level singletons to reset: a test builds its own registry.
+- `ProviderRegistry` (`services/validation/registry.py`) builds and owns the providers, their shared HTTP client and the caching wrapper. The lifespan in `main.py` creates one and keeps it on `app.state.registry`. There are no provider singletons to reset: a test builds its own registry. Two log-once sets are process-wide, and fixtures reset them: `_helpers._warned` and `USPSClient._recon_seen_signatures`.
