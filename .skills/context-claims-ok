@@ -6,7 +6,8 @@ docs/DEPLOYMENT.md :: retarget :: #scheduled-timers
 docs/DEPLOYMENT.md :: disproven :: GH_TOKEN
 
 # 2026-12-28, GH #516: names that lived only in the false `factory.py` lines, and the retired
-# canary's crontab schedule (`crontab -l` has no such entry). Evidence: context-loss-ok, same date.
+# canary's crontab schedule (`crontab -l` has no such entry). The classes and the registry attributes
+# still exist; what was disproven is that they are module globals in `factory.py`. Evidence: context-loss-ok, same date.
 # @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
 disproven :: factory.py
 disproven :: USPSProvider
