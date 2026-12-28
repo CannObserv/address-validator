@@ -66,8 +66,8 @@ How fast an update lands (operator, 2026-12-28):
 
 1. **Read the release notes** for every version between, for changes to history, events and swaps.
 2. **Rebase before anything else**, if `main` has moved: comment `@dependabot rebase` and wait for the new head. Dependabot won't rebase once someone else has pushed to its branch.
-3. **Run the vendor command** in a worktree on the PR's branch: `npm ci && npm run vendor:htmx`. Commit the result and push it to that branch.
-4. **Look at Back** on the dev server, on the four pages with filters (Audit Log, Candidates, an endpoint, a provider): filter twice, go Back twice, then Forward. The URL, the filter fields and the table must agree each time. The announcement guard doesn't cover this. CI runs that guard on the PR.
+3. **Run the vendor command** in a worktree on the PR's branch, set up with `uv sync` and `bash .skills/doctor.sh`: `npm ci && npm run vendor:htmx`. Commit the result and push it to that branch.
+4. **Look at Back** on that worktree's [dev server](DEPLOYMENT.md#server-lifecycle), on the four pages with filters (Audit Log, Candidates, an endpoint, a provider): filter twice, go Back twice, then Forward. The URL, the filter fields and the table must agree each time. The announcement guard doesn't cover this. CI runs that guard on the PR.
 5. **Destroy that worktree** (`--descoped "gated by the merge path next"`), because the merge path makes its own. Then run the merge path. If `main` moves again before the merge, merge `origin/main` into the branch by hand.
 
 It is live as soon as the main checkout pulls, with no restart. Run `npm ci` there after the pull, or `npm run test:js` fails in that checkout.
