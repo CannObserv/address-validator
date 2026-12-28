@@ -96,7 +96,7 @@ templates/admin/    Jinja2 templates (base, dashboard, audit, endpoints, provide
 static/admin/css/   Tailwind CSS (input.css + built tailwind.css)
 static/admin/js/    ES modules — theme.js (dark mode), nav.js (hamburger), status.js (failed HTMX requests → status line)
 static/admin/vendor/  htmx, as published, with its version in the file name (#521)
-tests/a11y/         admin accessibility guards: `lint` (templates), `render` (every page) and `announce` (every swap, in jsdom; CI's gate job only), copied from the ensuring-accessibility skill; only conftest.py, test_announce_runs_in_ci.py and test_other_states.py are ours (#500, #521)
+tests/a11y/         admin accessibility guards: `lint` (templates), `render` (every page) and `announce` (every swap, in jsdom; CI's gate job only), copied from the ensuring-accessibility skill; only conftest.py, test_announce_*.py and test_other_states.py are ours (#500, #521)
 tests/js/           Vitest + jsdom tests for admin JS (npm run test:js)
 package.json        Node dev-only deps (vitest, and jsdom, which tests/a11y/ uses too); type: "module"
 vitest.config.js    Vitest config — jsdom environment, tests/js/ scope
