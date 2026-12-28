@@ -63,7 +63,11 @@ PROVIDERS: dict[str, str | None] = {
 # Checks the gate job runs beside pre-commit, each with why no hook runs it.
 # vitest: a hook would run it on every commit touching admin JS; the issue
 # asked for it in CI instead (#470).
-EXTRA_CHECKS = {"npm run test:js": "vitest: no pre-commit hook runs it"}
+# announce: 45 s, and it needs Node packages, which the `test` job doesn't have (#521).
+EXTRA_CHECKS = {
+    "npm run test:js": "vitest: no pre-commit hook runs it",
+    "uv run pytest --no-cov tests/a11y/test_a11y_announce.py": "announce: too slow for a hook",
+}
 # The required checks' names (job `name:`, else its id). Renaming a job
 # silently drops it from ruleset 27848845's required set: the ruleset waits
 # for a name no run reports.

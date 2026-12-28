@@ -48,7 +48,8 @@ jobs:
   # pre-commit's own definition over every file: ruff, ruff format,
   # shellcheck, the three tests/shell sandbox rigs, the Tailwind rebuild (a
   # byte difference from the committed CSS fails it), ESLint and Prettier.
-  # vitest is no hook, so it runs here as its own step.
+  # vitest is no hook, so it runs here as its own step. So does the admin
+  # announcement guard (#521), which needs `npm ci`'s jsdom and no Postgres.
   gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -74,6 +75,11 @@ jobs:
       - run: uv sync
       - run: npm ci
       - run: npm run test:js
+      # Without A11Y_TIERS the guard skips, and the step is green for nothing.
+      # Guarded by tests/a11y/test_announce_runs_in_ci.py.
+      - run: uv run pytest --no-cov tests/a11y/test_a11y_announce.py
+        env:
+          A11Y_TIERS: announce
       - run: uv run pre-commit run --all-files --show-diff-on-failure
 
   # Reads gate/local on the commit, on the two events whose answer can skip

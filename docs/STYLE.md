@@ -209,7 +209,7 @@ Guidelines for charts and sparklines (see #47):
 - Separate files in `static/admin/js/`, not inline `<script>` blocks
 - Loaded with `defer` attribute
 - No render-blocking JS in `<head>` — **one exception**: a tiny inline `<script>` in `<head>` reads `localStorage`/`prefers-color-scheme` and applies the `dark` class synchronously to prevent FOUC
-- HTMX loaded from CDN with `defer`
+- HTMX is served from `static/admin/vendor/` and loaded with `defer`, never from a CDN (#521). Never edit a file there: `test_admin_assets.py` checks its sha256
 
 ## Technical Rules
 
@@ -229,6 +229,7 @@ Guidelines for charts and sparklines (see #47):
 | CSS source | `src/address_validator/static/admin/css/input.css` |
 | CSS built | `src/address_validator/static/admin/css/tailwind.css` |
 | JavaScript | `src/address_validator/static/admin/js/` |
+| Vendored JavaScript | `src/address_validator/static/admin/vendor/`, with the version in the file name |
 | Images | `src/address_validator/static/admin/images/` |
 
 ### Adding New Pages

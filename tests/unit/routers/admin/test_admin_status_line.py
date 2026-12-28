@@ -1,7 +1,8 @@
 """One status line says what a swap did, and nothing else is read out (#509).
 
-htmx isn't vendored, so the swaps themselves aren't run here: this pins the markup
-they depend on, and tests/js/status.test.js covers the failures.
+The swaps themselves aren't run here: this pins the markup they depend on, and
+tests/js/status.test.js covers the failures. The announce guard runs both together, in
+jsdom, but only in CI's gate job (docs/ACCESSIBILITY.md, #521).
 """
 
 import re

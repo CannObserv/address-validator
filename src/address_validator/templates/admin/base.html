@@ -13,7 +13,7 @@
     <script type="module" src="/static/admin/js/theme.js"></script>
     {#- No history snapshots: Back loads the page, so focus moves and nav.js runs (#500) #}
     <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true, "timeout": 15000}'>
-    <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+    <script src="/static/admin/vendor/htmx-1.9.12.min.js" defer></script>
 </head>
 {#- Shared button classes — single source of truth for filter forms -#}
 {% set clear_btn_cls = "px-3 py-1 rounded text-sm font-medium border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-co-purple-700 dark:focus:ring-co-purple-100 focus:ring-offset-1 dark:ring-offset-gray-800 no-underline min-h-[32px] inline-flex items-center" %}
