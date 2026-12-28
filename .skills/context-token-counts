@@ -4,15 +4,16 @@
 # repo-wide figure in .skills/context-token-ratio, falling back to it for a
 # file never counted exactly or since drifted far from the size recorded here.
 13598 5980 AGENTS.md
-6216 2531 docs/ACCESSIBILITY.md
+6630 2674 docs/ACCESSIBILITY.md
 12719 4849 docs/ARCHITECTURE.md
 12501 5008 docs/DEPENDENCY-POLICY.md
-24627 9833 docs/DEPLOYMENT.md
+23867 9518 docs/DEPLOYMENT.md
 24080 9959 docs/HOST-MEMORY.md
 20330 7896 docs/LOGGING.md
+2673 1178 docs/PATCHING.md
 17648 7227 docs/RECOVERY.md
 13484 5448 docs/SENSITIVE-AREAS-INFRA.md
-28483 10806 docs/SENSITIVE-AREAS.md
+28661 10887 docs/SENSITIVE-AREAS.md
 17628 6899 docs/SKILLS.md
 26168 9637 docs/SOCRATICODE.md
 10154 4387 docs/STYLE.md
