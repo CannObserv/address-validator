@@ -54,14 +54,14 @@ repos:
         files: '^(src/address_validator/templates/.*\.html|src/address_validator/static/admin/css/input\.css|tailwind\.config\.js)$'
         pass_filenames: false
       - id: eslint
-        name: ESLint (admin JS)
+        name: ESLint (admin JS, scripts/*.mjs)
         language: system
         entry: npm run --silent lint:js
-        files: '^(src/address_validator/static/admin/js/.*\.js|tests/js/.*\.js)$'
+        files: '^(src/address_validator/static/admin/js/.*\.js|tests/js/.*\.js|scripts/[^/]*\.mjs)$'
         pass_filenames: false
       - id: prettier-check
-        name: Prettier check (admin JS)
+        name: Prettier check (admin JS, scripts/*.mjs)
         language: system
         entry: npm run --silent format:js:check
-        files: '^(src/address_validator/static/admin/js/.*\.js|tests/js/.*\.js)$'
+        files: '^(src/address_validator/static/admin/js/.*\.js|tests/js/.*\.js|scripts/[^/]*\.mjs)$'
         pass_filenames: false

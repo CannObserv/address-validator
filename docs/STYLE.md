@@ -209,7 +209,7 @@ Guidelines for charts and sparklines (see #47):
 - Separate files in `static/admin/js/`, not inline `<script>` blocks
 - Loaded with `defer` attribute
 - No render-blocking JS in `<head>` — **one exception**: a tiny inline `<script>` in `<head>` reads `localStorage`/`prefers-color-scheme` and applies the `dark` class synchronously to prevent FOUC
-- HTMX is served from `static/admin/vendor/` and loaded with `defer`, never from a CDN (#521). Never edit a file there: `test_admin_assets.py` checks its sha256
+- HTMX is served from `static/admin/vendor/` and loaded with `defer`, never from a CDN (#521). Never edit a file there: `tests/js/vendor.test.js` compares it with npm's copy. To upgrade it: [DEPENDENCY-POLICY.md](DEPENDENCY-POLICY.md#htmx-530)
 
 ## Technical Rules
 

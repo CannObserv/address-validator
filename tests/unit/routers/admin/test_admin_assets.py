@@ -4,7 +4,6 @@ A script or stylesheet from another site runs whatever that site sends, and stop
 the dashboard when that site is down.
 """
 
-import hashlib
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -18,10 +17,6 @@ from tests.unit.routers.admin._admin_pages import admin_data, admin_urls
 
 STATIC = Path(address_validator.__file__).parent / "static" / "admin"
 VENDOR = STATIC / "vendor"
-# Each file as its release publishes it: npm's htmx.org-1.9.12.tgz, dist/htmx.min.js.
-SHA256 = {
-    "htmx-1.9.12.min.js": "449317ade7881e949510db614991e195c3a099c4c791c24dacec55f9f4a2a452",
-}
 PAGES = [url for url in admin_urls() if "/_partials/" not in url]
 
 
@@ -89,16 +84,12 @@ def test_the_503_page_loads_nothing_from_another_site(
     _check(client, response.text)
 
 
-def test_vendored_files_are_the_published_ones() -> None:
-    """Never edit one. To upgrade, add the new file under its own name (#530)."""
-    served = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in VENDOR.iterdir()}
-    assert served == SHA256
-
-
 def test_every_page_runs_the_vendored_htmx(client: TestClient, admin_headers: dict) -> None:
     """Deferred, so it runs before the modules that listen for its events. The name holds
-    the version, so an upgrade never meets an old cached copy."""
+    the version, so an upgrade never meets an old cached copy. tests/js/vendor.test.js
+    checks that the file is the published one, at the version package.json pins (#530)."""
+    (htmx,) = VENDOR.iterdir()
     with admin_data(client):
         html = client.get("/admin/", headers=admin_headers).text
     tags = re.findall(r"<script [^>]*htmx[^>]*>", html)
-    assert tags == ['<script src="/static/admin/vendor/htmx-1.9.12.min.js" defer>']
+    assert tags == [f'<script src="/static/admin/vendor/{htmx.name}" defer>']
