@@ -35,7 +35,12 @@ An advisory whose only fix is past a major bound is a decision, not an upgrade. 
 
 ## JavaScript (npm + package.json)
 
-The admin dashboard's JS toolchain (ESLint, Prettier, Vitest, jsdom) is dev-only. One JS dependency does reach production: htmx, a file in `static/admin/vendor/` that `package.json` does not list, so neither Dependabot nor `npm audit` sees it (#530). Because nothing in `package.json` reaches runtime, the JS devDep rules are intentionally looser than the Python rules: caret ranges (`^X.Y.Z`) on devDeps are acceptable risk here, where they would not be in `pyproject.toml`. The Node runtime itself is enforced (via `engine-strict=true`) and pinned to an exact patch across `.nvmrc` / `.node-version` — see below.
+`package.json` holds two kinds of dependency:
+
+- **`devDependencies`**: the admin dashboard's JS toolchain (ESLint, Prettier, Vitest, jsdom). None of it reaches production, so the rules are looser than the Python ones: caret ranges (`^X.Y.Z`) are acceptable risk here, where they would not be in `pyproject.toml`.
+- **`dependencies`**: what the admin pages load, which is [htmx](#htmx-530) alone. It is pinned to an exact version.
+
+The Node runtime itself is enforced (via `engine-strict=true`) and pinned to an exact patch across `.nvmrc` / `.node-version` — see below.
 
 ### Node runtime floor
 
@@ -44,6 +49,40 @@ Three files, three distinct roles:
 - **Enforcement** — `package.json` declares the floor as a bounded major range (`>=X.Y.Z <X+1.0.0`); `.npmrc` flips `engines` from advisory to enforced via `engine-strict=true` (without it, `npm install` ignores the floor). The range mirrors the Python `>=major.minor,<major+1` rule, but one decimal tighter: Node is shared VM-wide infra, so contributor-side patch determinism matters more than for per-venv Python deps — this asymmetry is intentional.
 - **Convergence** — `.nvmrc` and `.node-version` both hold the **exact** patch (`X.Y.Z`, not just `X`) so contributor / CI version managers (nvm, fnm, asdf) all install the same runtime.
 - **Bumping** — only move the floor to a current LTS line. Install the new Node on the VM **before** raising `engines.node`, otherwise `engine-strict=true` blocks every subsequent `npm install`. Move all three files (`engines.node`, `.nvmrc`, `.node-version`) in the same commit — drift between them defeats the convergence guarantee.
+
+### htmx (#530)
+
+`package.json` pins the version, which is what Dependabot, security alerts and `npm audit` read. The browser gets a copy in `static/admin/vendor/`, which `npm run vendor:htmx` makes: it copies npm's file, puts the version in its name, updates `base.html` and removes the old file. `tests/js/vendor.test.js` fails unless the copy is npm's file at the pinned version. So a bump stays red until someone runs the command.
+
+How fast an update lands (operator, 2026-12-28):
+
+| Update | Lands |
+|---|---|
+| Security fix | Within 2 working days, outside a patch window |
+| Minor or patch | With that week's Dependabot PRs |
+| Major | Its own issue, after a trial with the announcement guard |
+
+**To land an htmx PR**, get its branch ready first, then use the [merge path](#merge-path):
+
+1. **Read the release notes** for every version between, for changes to history, events and swaps.
+2. **Rebase before anything else**, if `main` has moved: comment `@dependabot rebase` and wait for the new head. Dependabot won't rebase once someone else has pushed to its branch.
+3. **Run the vendor command** in a worktree on the PR's branch: `npm ci && npm run vendor:htmx`. Commit the result and push it to that branch.
+4. **Look at Back** on the dev server, on the four pages with filters (Audit Log, Candidates, an endpoint, a provider): filter twice, go Back twice, then Forward. The URL, the filter fields and the table must agree each time. The announcement guard doesn't cover this. CI runs that guard on the PR.
+5. **Destroy that worktree** (`--descoped "gated by the merge path next"`), because the merge path makes its own. Then run the merge path. If `main` moves again before the merge, merge `origin/main` into the branch by hand.
+
+It is live as soon as the main checkout pulls, with no restart. Run `npm ci` there after the pull, or `npm run test:js` fails in that checkout.
+
+**When 4.x arrives**, probably early in 2027 when npm's `latest` moves to it, do all three:
+
+- Close the PR and open an issue for the upgrade. 4.0.2 failed the guard, and `status.js` would need rework.
+- Add a row to the [held table](#auditing).
+- In the same week, tell Dependabot to skip htmx majors, in the `npm` block of `.github/dependabot.yml`. Otherwise 2.x fixes stop arriving: Dependabot proposes only the newest version it isn't ignoring, and closing the PR ignores just that one 4.x version. An `update-types` ignore doesn't affect security updates.
+
+```yaml
+    ignore:
+      - dependency-name: "htmx.org"
+        update-types: ["version-update:semver-major"]
+```
 
 ### devDeps
 
@@ -56,7 +95,7 @@ Periodically refresh deps within current semver ranges, then sweep majors separa
 
 ```bash
 npm update && npm audit fix             # minors + patches within existing ^X.Y.Z ranges
-npx npm-check-updates -u && npm install # bumps majors by rewriting package.json
+npx npm-check-updates -u --dep dev && npm install # bumps majors by rewriting package.json; not htmx
 ```
 
 `npm update` alone cannot bump majors — it only refreshes within the caret range already in `package.json`. Use `npm-check-updates` (or a manual edit) for major bumps.
@@ -84,7 +123,7 @@ The npm twin of the [Python table](#auditing-317). A dismissed Dependabot alert 
 | Ecosystem | PRs | Lands as |
 |---|---|---|
 | uv | `dev-tools` group; `runtime` group (minor + patch); one PR per runtime **major** | runtime → deploy; dev → no restart |
-| npm | `js-tooling` group (minor + patch); one PR per major | dev-only, no restart |
+| npm | `js-tooling` group (dev, minor + patch); one PR per dev **major**; one PR per htmx bump | dev → no restart; htmx → [its own steps](#htmx-530), then live on pull |
 | pre-commit | one per hook repo (shellcheck only: ruff runs from `uv.lock`) | no restart |
 | github-actions | one per action | no restart; dispatch the workflow once |
 
@@ -158,7 +197,8 @@ Three cases the first batch hit (#384):
 Then, by what the PR touched:
 
 - **Runtime** (`runtime` group, a runtime major, or a security update to a runtime package): live only after the deploy, which is its own approval. Pull the main checkout, `uv sync`, then `sudo systemctl restart address-validator`, outside the `quiet` ranges in `.skills/patching-hosts` (re-read `date -u` first).
-- **Dev, npm, pre-commit**: no restart. On any `eslint` PR, check the [npm held rows](#auditing).
+- **htmx**: live once the main checkout pulls, with no restart. Then run `npm ci` there.
+- **Dev, npm dev tools, pre-commit**: no restart. On any `eslint` PR, check the [npm held rows](#auditing).
 - **`.github/workflows/`**: no PR runs a scheduled-only workflow, so dispatch it once (`gh workflow run context-cadence.yml`, or **Run workflow** in the Actions tab; the PAT can't, so the operator does) and read the run. Never **Re-run** an old run: it replays that run's commit, workflow included (#426: a re-run of a pre-`pr` run pushed straight to `main`).
 
 A bump whose hooks or tests go red isn't landed by pinning it back: report it, and fix forward on a branch of its own. A major is checked against the `>=X.Y,<X+1` form above before merging.

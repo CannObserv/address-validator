@@ -10,6 +10,8 @@
 - The npm and pre-commit blocks scan the directory each manifest is in.
 - Runtime and npm groups take minor and patch only: each major is its own PR,
   a decision against the major bound and a changelog read.
+- No npm group takes a production package: htmx reaches the admin pages, and
+  the ``js-tooling`` PR lands as dev-only (#530).
 
 Pure file reads: no network.
 """
@@ -148,6 +150,17 @@ def test_grouped_bumps_leave_majors_to_their_own_prs(ecosystem: str) -> None:
             assert types <= {"minor", "patch"}, (
                 f"{ecosystem} group {name!r} takes {sorted(types)}: a major bump belongs "
                 "in its own PR"
+            )
+
+
+def test_no_npm_group_takes_a_production_package() -> None:
+    """htmx in the lint tools' PR would land as "dev-only", without its own steps (#530)."""
+    assert _PACKAGE_JSON.get("dependencies"), "no production package: htmx is no longer tracked"
+    for block in _blocks("npm"):
+        for name, group in (block.get("groups") or {}).items():
+            assert group.get("dependency-type") == "development", (
+                f"npm group {name!r} takes production packages too: "
+                'give it dependency-type: "development"'
             )
 
 
