@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
 # USPS Enhanced Addresses API switch canary — GH #155.
 #
-# Daily crontab probe for the 2026-08-01 licensing switch. Launch validated
-# 2026-08-01. USPS was disabled Aug 2-6 (billing freeze) then reinstated
-# 2026-08-06; short post-reinstatement watch Aug 7-8 per operator:
-#   23 16 7-8 8 * /home/exedev/address-validator/scripts/usps_canary.sh
+# Written for the 2026-08-01 licensing switch; the crontab watch ended
+# 2026-08-08 and nothing schedules it now. Run it by hand, as
+# docs/USPS-GAP-RUNBOOK.md says. Each run makes a billable USPS call.
 #
 # Probes (all bypass the service cache; nothing is written to the prod DB):
 #   1. OAuth2 token endpoint with production creds
 #   2. Direct GET /addresses/v3/address with that token (fixed USPS HQ address)
-#   3. Published addresses-v3r2_4.yaml vs vendored docs copy (checksum)
-#   4. Published enhanced-addresses-v3r2.yaml vs vendored docs copy (checksum)
-#   5. Developer-portal pages for spec files beyond the two known ones
+#   3. Each published spec in VENDORED_SPECS vs its docs/usps-*.yaml copy
+#   4. Developer-portal pages for spec files not in VENDORED_SPECS, or no spec
+#      link at all (the page failed to load or changed)
 #
 # Logs to scratch/usps-canary.log (gitignored). Comments on GH #155 when any
 # probe fails or drifts — and unconditionally on August 1 (switch day).
@@ -21,7 +20,11 @@ set -u
 REPO="/home/exedev/address-validator"
 PROD_ENV="/etc/address-validator/.env"
 LOG="$REPO/scratch/usps-canary.log"
-SPEC_BASE="https://developers.usps.com/sites/default/files/apidoc_specs"
+PORTAL_BASE="https://developers.usps.com"
+SPEC_BASE="$PORTAL_BASE/sites/default/files/apidoc_specs"
+# Published names; each is vendored as docs/usps-<name>.yaml. Held to those files
+# by tests/unit/scripts/test_usps_canary.py.
+VENDORED_SPECS=(addresses-v3r2_4 addresses-v3r2_5)
 ANOMALIES=()
 
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -62,7 +65,7 @@ if [ -n "$TOKEN" ]; then
   note "oauth: ok"
 else
   note "oauth: FAIL"
-  ANOMALIES+=("OAuth token probe FAILED — creds rejected or endpoint unreachable (see gap runbook in docs/VALIDATION-PROVIDERS.md)")
+  ANOMALIES+=("OAuth token probe FAILED — creds rejected or endpoint unreachable (see docs/USPS-GAP-RUNBOOK.md)")
 fi
 
 # 2. Direct address validation (USPS HQ; public address, no PII)
@@ -81,10 +84,10 @@ if [ -n "$TOKEN" ]; then
   rm -f "$BODY"
 fi
 
-# 3+4. Spec drift vs vendored copies
-for SPEC in addresses-v3r2_4:usps-addresses-v3r2_4 enhanced-addresses-v3r2:usps-enhanced-addresses-v3r2; do
-  REMOTE="${SPEC%%:*}.yaml"
-  LOCAL="$REPO/docs/${SPEC##*:}.yaml"
+# 3. Spec drift vs vendored copies
+for SPEC in "${VENDORED_SPECS[@]}"; do
+  REMOTE="$SPEC.yaml"
+  LOCAL="$REPO/docs/usps-$SPEC.yaml"
   TMP=$(mktemp /tmp/usps_canary_spec.XXXXXX) && TMPFILES+=("$TMP")
   if curl -s -m 20 -o "$TMP" "$SPEC_BASE/$REMOTE" && [ -s "$TMP" ] && head -1 "$TMP" | grep -q openapi; then
     if cmp -s "$TMP" "$LOCAL"; then
@@ -100,14 +103,26 @@ for SPEC in addresses-v3r2_4:usps-addresses-v3r2_4 enhanced-addresses-v3r2:usps-
   rm -f "$TMP"
 done
 
-# 5. Portal pages — spec files beyond the known two
-NEW_LINKS=$(curl -sL -m 20 https://developers.usps.com/addressesv3 https://developers.usps.com/addressdetailsv3 2>/dev/null |
-  grep -oE 'apidoc_specs/[A-Za-z0-9._-]+\.(yaml|json)' | sort -u |
-  grep -v -e 'addresses-v3r2_4\.yaml' -e 'enhanced-addresses-v3r2\.yaml' || true)
+# 4. Portal pages — spec files we haven't vendored. A page with no spec link at
+# all is an anomaly too: it failed to load or changed shape, so nothing was checked.
+LINKS=""
+PORTAL_OK=1
+for PAGE in addressesv3 addressdetailsv3; do
+  PAGE_LINKS=$(curl -sfL -m 20 "$PORTAL_BASE/$PAGE" 2>/dev/null |
+    grep -oE 'apidoc_specs/[A-Za-z0-9._-]+\.(yaml|json)' || true)
+  if [ -z "$PAGE_LINKS" ]; then
+    PORTAL_OK=0
+    note "portal: no spec links on $PAGE"
+    ANOMALIES+=("No spec links found on $PORTAL_BASE/$PAGE (failed to load, or page changed?)")
+  fi
+  LINKS+="$PAGE_LINKS"$'\n'
+done
+NEW_LINKS=$(printf '%s' "$LINKS" | sed '/^$/d' | sort -u |
+  grep -vxF -f <(printf 'apidoc_specs/%s.yaml\n' "${VENDORED_SPECS[@]}") || true)
 if [ -n "$NEW_LINKS" ]; then
   note "portal: new spec links: $(echo "$NEW_LINKS" | tr '\n' ' ')"
   ANOMALIES+=("New spec file(s) on developer portal: $(echo "$NEW_LINKS" | tr '\n' ' ')")
-else
+elif [ "$PORTAL_OK" = 1 ]; then
   note "portal: ok"
 fi
 
@@ -122,7 +137,7 @@ if [ ${#ANOMALIES[@]} -gt 0 ] || [ "$(date -u +%m-%d)" = "08-01" ]; then
     else
       for a in "${ANOMALIES[@]}"; do echo "- :warning: $a"; done
       echo
-      echo 'Log: `scratch/usps-canary.log` on the VM. Gap runbook: `docs/VALIDATION-PROVIDERS.md`.'
+      echo 'Log: `scratch/usps-canary.log` on the VM. Gap runbook: `docs/USPS-GAP-RUNBOOK.md`.'
     fi
   } | gh --repo CannObserv/address-validator issue comment 155 --body-file - >/dev/null &&
     note "report: commented on #155" || note "report: gh comment FAILED"

@@ -66,7 +66,7 @@ Full module map: `docs/ARCHITECTURE.md`.
 - Key at `/etc/address-validator/.env` (mode 640), loaded by the unit's `EnvironmentFile=`
 - Open routes: `GET /`, `/docs`, `/redoc`, `/openapi.json`, `GET /api/v2/health`
 - `/api/v2/health`: HTTP 503 when degraded; libpostal state does NOT affect HTTP status. Response shape → [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
-- Google provider uses ADC — no API key; IAM roles → [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md)
+- Google provider uses ADC — no API key; IAM roles → `docs/VALIDATION-PROVIDERS.md`
 - Admin (`/admin/*`) requires exe.dev proxy auth (`X-ExeDev-UserID`, `X-ExeDev-Email`)
 - CORS: denied by default (GH #35). `ALLOWED_ORIGINS` grants browser origins (comma-separated, or `*`); unset = no `Access-Control-Allow-Origin` header
 
@@ -184,7 +184,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`
 - [docs/HOST-MEMORY.md](docs/HOST-MEMORY.md) — memory reservations, OOM ordering, SocratiCode pins, shared store + re-index
 - [docs/TAILNET.md](docs/TAILNET.md) — tailnet node, ACL, MagicDNS takeover, join/rejoin (notifier hop)
 - [docs/SENSITIVE-AREAS.md](docs/SENSITIVE-AREAS.md) — per-module risk table: what breaks silently; [infra/](docs/SENSITIVE-AREAS-INFRA.md)
-- [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md) — provider env vars, DPV→status map, quotas
+- [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md) — provider env vars, DPV→status map, quotas; [USPS gap](docs/USPS-GAP-RUNBOOK.md)
 - [docs/VALIDATION-STATUS.md](docs/VALIDATION-STATUS.md) — `ValidationResult.status` vocabulary
 - [docs/WARNINGS.md](docs/WARNINGS.md) — `warnings[]` + `warning_codes[]` catalogue
 - [docs/LOGGING.md](docs/LOGGING.md) — event/level table, PII policy
@@ -193,6 +193,6 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`
 - [docs/SOCRATICODE.md](docs/SOCRATICODE.md) — `codebase_*` tool table, prefetch hook, graph health
 - [docs/DEPENDENCY-POLICY.md](docs/DEPENDENCY-POLICY.md) — version pinning rules
 - [docs/usps-pub28.md](docs/usps-pub28.md) — Pub 28 edition behind `usps_data/`, API model notes
-- Vendored USPS OpenAPI specs: [standard](docs/usps-addresses-v3r2_4.yaml), [Enhanced](docs/usps-enhanced-addresses-v3r2.yaml)
+- Vendored USPS OpenAPI specs: [standard](docs/usps-addresses-v3r2_4.yaml), [Enhanced](docs/usps-addresses-v3r2_5.yaml)
 
 `docs/plans/`, `docs/research/` — dated snapshots, never current guidance.

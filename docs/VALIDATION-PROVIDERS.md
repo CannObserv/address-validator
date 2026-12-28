@@ -8,7 +8,7 @@
 | `USPS_CONSUMER_KEY` | string | — | USPS OAuth2 client ID |
 | `USPS_CONSUMER_SECRET` | string | — | USPS OAuth2 client secret |
 | `USPS_RATE_LIMIT_RPS` | float ≥ 1 | `5.0` | USPS per-second soft window |
-| `USPS_DAILY_LIMIT` | positive int | `10000` | USPS per-day soft window |
+| `USPS_DAILY_LIMIT` | positive int | `10000` | USPS per-day soft window: queues up to the latency budget. Production: `140`, a spend control ([Billing](#billing-and-the-spend-ceiling-gh-404)) |
 | `USPS_API_BASE` | http(s) URL | `https://apis.usps.com` | Scheme+host for USPS API; override for TEM (`https://apis-tem.usps.com`) or Enhanced API host switch (#155). Paths (`/oauth2/v3/token`, `/addresses/v3/address`) are fixed. |
 | `GOOGLE_PROJECT_ID` | string | — | GCP project; auto-discovered from ADC if unset |
 | `GOOGLE_RATE_LIMIT_RPM` | positive int | `5` | Google per-minute soft window |
@@ -61,24 +61,27 @@ VALIDATION_PROVIDER=usps
 VALIDATION_PROVIDER=usps,google
 ```
 
-When a provider is rate-limited (HTTP 429 after all retries), the next provider in the comma-separated list is tried. If all providers are exhausted, the `/api/v2/validate` endpoint returns HTTP 429 with a `Retry-After` header (see [Retry-After on exhaustion](#retry-after-on-exhaustion)). The chain also moves on after a 400 or an `undetermined` answer; see [Fallback chain internals](#fallback-chain-internals).
+The chain tries the next provider when one is rate-limited, over quota or failing, or answers 400 or
+`undetermined` ([Fallback chain internals](#fallback-chain-internals)). If none answers and at least one
+failed transiently, `/api/v2/validate` returns HTTP 429 with `Retry-After`
+([Retry-After on exhaustion](#retry-after-on-exhaustion)).
 
 ## USPS provider
 
 - API: USPS Addresses API v3. Spec archived at `docs/usps-addresses-v3r2_4.yaml`;
-  the Enhanced spec live in production is `docs/usps-enhanced-addresses-v3r2.yaml`.
-  **Vendoring a new spec revision is a two-file change** — add/replace the YAML *and*
+  the Enhanced spec live in production is `docs/usps-addresses-v3r2_5.yaml`.
+  **Vendoring a new spec revision is a three-file change** — add/replace the YAML, list it in
+  `VENDORED_SPECS` in `scripts/usps_canary.sh` *and*
   repoint the matching entry in `.socraticodecontextartifacts.json`. A stale path there
   is skipped silently by the SocratiCode server (short artifact count, no error), and
   blocks `mcp-driver.mjs` until `INDEX_TIMEOUT_MS`. Verify with
   `node skills-vendor/gregoryfoster-skills/skills/init-socraticode/scripts/mcp-driver.mjs validate-manifest .`
   then re-run `codebase_context_index`.
 - Auth: OAuth2 client credentials. Token cached 55 min in-process (`asyncio.Lock` prevents concurrent refresh races).
-- Rate limit: multi-window quota guard — per-second soft window (default 5 req/s), per-day soft
-  window (default 10 000/day). Configurable via `USPS_RATE_LIMIT_RPS` and `USPS_DAILY_LIMIT`.
+- Rate limit: multi-window quota guard — soft per-second (`USPS_RATE_LIMIT_RPS`) and per-day
+  (`USPS_DAILY_LIMIT`) windows.
 - 429 retry: up to 3 retries with `Retry-After` header support; falls back to exponential backoff (1 s base, ×2 per attempt + jitter).
 - Register at https://developer.usps.com.
-- `USPSProvider` and its `_http_client` are module-level singletons in `factory.py` — reset in tests.
 
 ### Billing and the spend ceiling (GH #404)
 
@@ -96,58 +99,8 @@ to Google shows as `google`) within ~1%. No rate limits are published.
   (wslcb-licensing-tracker's `DAILY_VALIDATION_LIMIT`).
 - Size any volume change in dollars, not quota. A 10,001-call month costs $46.75.
 
-### Enhanced Addresses API switch — gap runbook (August 1, 2026)
-
-Effective 2026-08-01 (slipped from 2026-07-12; announced 2026-07-09) USPS
-requires a signed Addressing API License Agreement + Order Form + Enterprise
-Payment System (EPS) account, with consumption tier-based fees. **Launch time
-unannounced; canary assumes the prior 10:00 CT (15:00 UTC) carries over.
-License executed 2026-07-06.** Design doc: `docs/plans/2026-07-02-usps-enhanced-api-switch-design.md`.
-
-**Enhanced Addresses spec is published** (v3.3.1, vendored at
-`docs/usps-enhanced-addresses-v3r2.yaml`): same servers and `/address` path,
-`DPVConfirmation`/`vacant` retained — current provider works unchanged. New
-`additionalInfo` indicators are recon targets (GH #122).
-
-**Canary:** `scripts/usps_canary.sh` — launch validated 2026-08-01 (Enhanced
-shape live on prod, zero changes needed). USPS was disabled Aug 2–6 (billing
-freeze) then reinstated 2026-08-06; a short post-reinstatement watch runs
-daily 16:23 UTC August 7–8 via crontab (`23 16 7-8 8 *`). Probes OAuth, a
-live `/address` call (cache bypassed, no DB writes), both vendored spec
-checksums, and portal spec links; comments on GH #155 on anomaly. Remove the
-crontab entry after August 8.
-
-If USPS starts rejecting our OAuth credentials (401/403 → `ProviderBadRequestError`,
-logged as operator-action-required) before the license is executed:
-
-```bash
-# 1. Flip production to Google-only
-sudo sed -i 's/^VALIDATION_PROVIDER=.*/VALIDATION_PROVIDER=google/' /etc/address-validator/.env
-sudo systemctl restart address-validator
-
-# 2. Verify
-curl -s http://localhost:8000/api/v2/health | jq .
-```
-
-Restore `VALIDATION_PROVIDER=usps,google` (and restart) once the license is
-active and a canary run comes back clean (exit 0; reads prod creds itself):
-
-```bash
-/home/exedev/address-validator/scripts/usps_canary.sh && echo "USPS probes OK"
-# per-probe detail in /home/exedev/address-validator/scratch/usps-canary.log
-```
-
-Then purge the cached `undetermined` rows as in
-[Adding a fallback provider to a single-provider config](#fallback-chain-internals)
-(GH #262). Google-only caches every complete US verdict without a DPV code as
-`undetermined`, and with no chain no warning keeps them out of the cache, so
-without the purge they are served for up to `VALIDATION_CACHE_TTL_DAYS` and
-USPS is never asked.
-
-During a Google-only gap: `validation.provider="google"` on all rows,
-DPV codes still populated via CASS (`enableUspsCass: true`), Google daily
-quota (default 160/day) becomes the binding limit — watch for
-`ProviderAtCapacityError` 429s.
+**USPS off, or rejecting our credentials:** switch to Google-only, restore and purge per the
+[USPS gap runbook](USPS-GAP-RUNBOOK.md).
 
 ## Google provider
 
@@ -156,33 +109,19 @@ quota (default 160/day) becomes the binding limit — watch for
   - `roles/addressvalidation.user` — call the Address Validation API
   - `roles/cloudquotas.viewer` — read quota limits at startup
   - `roles/monitoring.viewer` — read current usage from Cloud Monitoring
-- Rate limit: multi-window quota guard — per-minute soft window (default 5 req/min), per-day
-  window with fixed midnight PT reset (not rolling 86400 s). Daily limit optional — auto-discovered
-  from Cloud Quotas API if `GOOGLE_DAILY_LIMIT` is unset. Configurable via `GOOGLE_RATE_LIMIT_RPM`
-  and `GOOGLE_DAILY_LIMIT`.
+- Rate limit: multi-window quota guard — soft per-minute window (`GOOGLE_RATE_LIMIT_RPM`) and a per-day
+  window with fixed midnight PT reset (not rolling 86400 s). The daily limit is discovered from the
+  Cloud Quotas API; `GOOGLE_DAILY_LIMIT` is the fallback when none is found.
 - 429 retry: same retry/backoff policy as USPS (up to 3 retries, `Retry-After` + exponential backoff).
 - Populates `latitude`/`longitude`. Surfaces three verdict flags as warnings.
 - Component source (GH #263): with a CASS DPV code the fields come from `uspsData.standardizedAddress` and `components` is `spec: "usps-pub28"`. Without one (non-CASS fallback, and all non-US answers) they are Google's `postalAddress` text — mixed case, Google's own abbreviations (`Hbr`, `WA-28`) — so `components` is `spec: "raw"`, `spec_version: "1"`. The client reports the source as `cass_standardized`; the provider labels from it, never from the country. On the US non-CASS path the ZIP+4 extension is dropped: Google echoes the input's (`-0000`, or the ZIP's last four digits) and nothing verified it.
 - Secondary unit (GH #126/#127): the unit line is folded into the request's single `addressLines[0]` (e.g. `"9 BENNY DR LOT B"`). On the response side:
   - **CASS-confirmed** (`dpvConfirmation` present) → unit comes back in `uspsData.standardizedAddress.secondAddressLine`.
   - **Non-CASS fallback** (`dpvConfirmation` absent or blank) and **non-US** (`_map_response_international`) → Google echoes street + unit folded into one `postalAddress.addressLines` element. Both paths split the folded unit back into `address_line_2` (via `_split_folded_unit`) by matching the unit we sent (case-insensitive suffix; echoed casing preserved). If Google reformats the unit so the suffix no longer matches, the unit stays in `address_line_1` (no loss — it also survives in `validated`).
-- `GoogleProvider` is a module-level singleton in `factory.py` — reset in tests.
-
-## Rate limit and quota env vars
-
-| Variable | Default | Notes |
-|---|---|---|
-| `USPS_RATE_LIMIT_RPS` | `5.0` | USPS per-second window limit |
-| `USPS_DAILY_LIMIT` | `10000` | USPS per-day window limit (soft — queues up to latency budget). Production: `140`, a spend control ([Billing](#billing-and-the-spend-ceiling-gh-404)) |
-| `GOOGLE_PROJECT_ID` | — | GCP project ID; optional, auto-discovered from ADC if unset |
-| `GOOGLE_RATE_LIMIT_RPM` | `5` | Google per-minute window limit (soft) |
-| `GOOGLE_DAILY_LIMIT` | `160` | Google per-day limit; auto-discovered from Cloud Quotas API when available, env var is fallback |
-| `GOOGLE_QUOTA_RECONCILE_INTERVAL_S` | `900` | Seconds between periodic quota reconciliation runs |
-| `VALIDATION_LATENCY_BUDGET_S` | `1.0` | Max seconds a request may queue before overflowing to the next provider |
 
 ## Cache TTL
 
-`VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider. Set to `0` to disable expiry (entries live indefinitely; backward-compatible opt-out).
+`VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider.
 
 The TTL is checked against `validated_addresses.validated_at`, which records when a live provider last returned and stored this canonical result. This timestamp is **not** refreshed by cache hits — a frequently-queried entry still expires after `VALIDATION_CACHE_TTL_DAYS` days.
 
@@ -229,7 +168,7 @@ Google quota is reconciled dynamically via two GCP APIs:
 - **Cloud Monitoring API** — reads cumulative usage for the current calendar day (midnight PT reset)
 
 **Boot sequence:** on provider construction, `gcp_quota_sync.py` calls Cloud Quotas to discover the
-daily limit (sets `GOOGLE_DAILY_LIMIT` if not overridden), then calls Cloud Monitoring to seed the
+daily limit (it wins over `GOOGLE_DAILY_LIMIT`, the fallback), then calls Cloud Monitoring to seed the
 current usage into `FixedResetQuotaWindow` so the guard starts with the correct remaining tokens.
 
 **Periodic reconciliation:** `run_reconciliation_loop()` runs as a background asyncio task, invoking
@@ -332,4 +271,4 @@ geocoded lat/lng) read from Google's response. A warning string
 ## Notes
 
 - See `docs/usps-pub28.md` for USPS Pub 28 edition notes and spec version pinning.
-- `factory.py` singletons: `_usps_provider`, `_google_provider`, `_http_client`, `_caching_provider`. Tests must reset to `None` in a fixture.
+- `ProviderRegistry` (`services/validation/registry.py`) builds and owns the providers, their shared HTTP client and the caching wrapper. The lifespan in `main.py` creates one and keeps it on `app.state.registry`. There are no provider singletons to reset: a test builds its own registry. Two log-once sets are process-wide, and fixtures reset them: `_helpers._warned` and `USPSClient._recon_seen_signatures`.

@@ -17,8 +17,8 @@
     },
     {
       "name": "usps-enhanced-api-spec",
-      "path": "./docs/usps-enhanced-addresses-v3r2.yaml",
-      "description": "USPS Enhanced Addresses API OpenAPI spec (v3.3.1) — the contract live in production since 2026-08-01. Same servers and /address path as v3.2.3, DPVConfirmation/vacant retained, plus the additionalInfo indicator set."
+      "path": "./docs/usps-addresses-v3r2_5.yaml",
+      "description": "USPS Enhanced Addresses API OpenAPI spec (r2_5, v3.3.1) — the contract live in production since 2026-08-01. Same servers and /address path as v3.2.3, DPVConfirmation/vacant retained, plus the additionalInfo indicator set."
     },
     {
       "name": "usps-pub28-reference",
@@ -29,6 +29,11 @@
       "name": "validation-providers",
       "path": "./docs/VALIDATION-PROVIDERS.md",
       "description": "DPV code mapping and behavioral details for USPS and Google validation providers; quota, rate-limit, and fallback semantics."
+    },
+    {
+      "name": "usps-gap-runbook",
+      "path": "./docs/USPS-GAP-RUNBOOK.md",
+      "description": "Operator runbook for when USPS is off or rejects our credentials: switch production to Google-only, when and how to restore, and the purge SQL. Current; the gap runbook in docs/plans is superseded."
     },
     {
       "name": "address-validation-research",

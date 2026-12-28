@@ -94,3 +94,87 @@ docs/DEPLOYMENT.md :: disproven :: | `/home/exedev/address-validator/.env` | Dev
 # went with the tool. The GC's pointer lives in docs/DEPLOYMENT.md → docs/TIMERS.md.
 AGENTS.md :: disproven :: - Disk hygiene: weekly timer (`infra/disk-hygiene.sh`, Sun 05:00 UTC); preview with `infra/disk-hygiene.sh --dry-run`
 AGENTS.md :: disproven :: bash tests/shell/disk-hygiene-test.sh    # infra shell-script sandbox tests
+
+# 2026-12-28, GH #516: VALIDATION-PROVIDERS.md back under the 10,000 per-doc budget.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+# `factory.py` is gone (`ls src/address_validator/services/validation/`); `ProviderRegistry` in
+# registry.py holds the providers per instance, so there is no module-level singleton to reset.
+disproven :: - `USPSProvider` and its `_http_client` are module-level singletons in `factory.py` — reset in tests.
+disproven :: - `GoogleProvider` is a module-level singleton in `factory.py` — reset in tests.
+disproven :: - `factory.py` singletons: `_usps_provider`, `_google_provider`, `_http_client`, `_caching_provider`. Tests must reset to `None` in a fixture.
+# The env var never overrides a discovered limit: registry.py `_discover_google_quota`, pinned by
+# test_registry.py `test_discovery_success_overrides_config_limit` (env 1000, discovered 500 -> 500).
+disproven :: window with fixed midnight PT reset (not rolling 86400 s). Daily limit optional — auto-discovered
+disproven :: from Cloud Quotas API if `GOOGLE_DAILY_LIMIT` is unset. Configurable via `GOOGLE_RATE_LIMIT_RPM`
+disproven :: daily limit (sets `GOOGLE_DAILY_LIMIT` if not overridden), then calls Cloud Monitoring to seed the
+# The August 2026 watch is over: `crontab -l` has no canary entry, and the switch and the license
+# (2026-07-06) are done, so nothing is "unannounced" or "before the license is executed".
+disproven :: unannounced; canary assumes the prior 10:00 CT (15:00 UTC) carries over.
+disproven :: daily 16:23 UTC August 7–8 via crontab (`23 16 7-8 8 *`). Probes OAuth, a
+disproven :: crontab entry after August 8.
+disproven :: logged as operator-action-required) before the license is executed:
+disproven :: Restore `VALIDATION_PROVIDER=usps,google` (and restart) once the license is
+# The canary has not exited 0 since the portal began linking another spec file: scratch/usps-canary.log,
+# runs of 2026-08-07, 08-08 and 10-09. The gate is now the log's `oauth: ok` and `address: ok`.
+disproven :: active and a canary run comes back clean (exit 0; reads prod creds itself):
+disproven :: /home/exedev/address-validator/scripts/usps_canary.sh && echo "USPS probes OK"
+# "Rate limit and quota env vars" repeated seven rows of "Full env var reference" in other words; what
+# only its USPS_DAILY_LIMIT row said moved into that table.
+tighten :: | `USPS_DAILY_LIMIT` | positive int | `10000` | USPS per-day soft window |
+tighten :: ## Rate limit and quota env vars
+tighten :: | Variable | Default | Notes |
+tighten :: | `USPS_RATE_LIMIT_RPS` | `5.0` | USPS per-second window limit |
+tighten :: | `USPS_DAILY_LIMIT` | `10000` | USPS per-day window limit (soft — queues up to latency budget). Production: `140`, a spend control ([Billing](#billing-and-the-spend-ceiling-gh-404)) |
+tighten :: | `GOOGLE_PROJECT_ID` | — | GCP project ID; optional, auto-discovered from ADC if unset |
+tighten :: | `GOOGLE_RATE_LIMIT_RPM` | `5` | Google per-minute window limit (soft) |
+tighten :: | `GOOGLE_DAILY_LIMIT` | `160` | Google per-day limit; auto-discovered from Cloud Quotas API when available, env var is fallback |
+tighten :: | `GOOGLE_QUOTA_RECONCILE_INTERVAL_S` | `900` | Seconds between periodic quota reconciliation runs |
+tighten :: | `VALIDATION_LATENCY_BUDGET_S` | `1.0` | Max seconds a request may queue before overflowing to the next provider |
+# The gap runbook, rewritten from a pre-switch plan to a standing procedure. The commands, probes,
+# spec, #122 and design-doc path are kept; the launch-date history stays in #155 and the design doc.
+tighten :: ### Enhanced Addresses API switch — gap runbook (August 1, 2026)
+tighten :: Effective 2026-08-01 (slipped from 2026-07-12; announced 2026-07-09) USPS
+tighten :: requires a signed Addressing API License Agreement + Order Form + Enterprise
+tighten :: Payment System (EPS) account, with consumption tier-based fees. **Launch time
+tighten :: License executed 2026-07-06.** Design doc: `docs/plans/2026-07-02-usps-enhanced-api-switch-design.md`.
+tighten :: **Enhanced Addresses spec is published** (v3.3.1, vendored at
+tighten :: `docs/usps-enhanced-addresses-v3r2.yaml`): same servers and `/address` path,
+tighten :: `DPVConfirmation`/`vacant` retained — current provider works unchanged. New
+tighten :: **Canary:** `scripts/usps_canary.sh` — launch validated 2026-08-01 (Enhanced
+tighten :: shape live on prod, zero changes needed). USPS was disabled Aug 2–6 (billing
+tighten :: freeze) then reinstated 2026-08-06; a short post-reinstatement watch runs
+tighten :: live `/address` call (cache bypassed, no DB writes), both vendored spec
+tighten :: checksums, and portal spec links; comments on GH #155 on anomaly. Remove the
+tighten :: If USPS starts rejecting our OAuth credentials (401/403 → `ProviderBadRequestError`,
+tighten :: # per-probe detail in /home/exedev/address-validator/scratch/usps-canary.log
+# CR 2: purging only `undetermined` was not enough. Google-only also caches US `invalid`/`not_found` with
+# no DPV code (google_client.py `_verdict_to_status`), which chain_provider.py treats as weak and asks USPS about.
+disproven :: Then purge the cached `undetermined` rows as in
+disproven :: [Adding a fallback provider to a single-provider config](#fallback-chain-internals)
+disproven :: (GH #262). Google-only caches every complete US verdict without a DPV code as
+disproven :: `undetermined`, and with no chain no warning keeps them out of the cache, so
+disproven :: without the purge they are served for up to `VALIDATION_CACHE_TTL_DAYS` and
+disproven :: USPS is never asked.
+# CR 3: health never names the provider, so the step now reads it from the journal too.
+tighten :: # 2. Verify
+# Paying for the longer runbook: repeats of the env var table's defaults and of "Fallback chain internals".
+tighten :: When a provider is rate-limited (HTTP 429 after all retries), the next provider in the comma-separated list is tried. If all providers are exhausted, the `/api/v2/validate` endpoint returns HTTP 429 with a `Retry-After` header (see [Retry-After on exhaustion](#retry-after-on-exhaustion)). The chain also moves on after a 400 or an `undetermined` answer; see [Fallback chain internals](#fallback-chain-internals).
+tighten :: - Rate limit: multi-window quota guard — per-second soft window (default 5 req/s), per-day soft
+tighten :: window (default 10 000/day). Configurable via `USPS_RATE_LIMIT_RPS` and `USPS_DAILY_LIMIT`.
+tighten :: - Rate limit: multi-window quota guard — per-minute soft window (default 5 req/min), per-day
+tighten :: and `GOOGLE_DAILY_LIMIT`.
+tighten :: `VALIDATION_CACHE_TTL_DAYS` (default `30`) — days after which a cached result is re-validated via the live provider. Set to `0` to disable expiry (entries live indefinitely; backward-compatible opt-out).
+# @run end
+# Same issue, after the review: the gap runbook moved to docs/USPS-GAP-RUNBOOK.md, and the Enhanced spec
+# was re-vendored under the name USPS publishes now, which the canary's list also has to carry.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+retarget :: the Enhanced spec live in production is `docs/usps-enhanced-addresses-v3r2.yaml`.
+tighten :: **Vendoring a new spec revision is a two-file change** — add/replace the YAML *and*
+tighten :: During a Google-only gap: `validation.provider="google"` on all rows,
+# @run end
+# @run base=fe2e04e5fc65 file=AGENTS.md
+retarget :: - Vendored USPS OpenAPI specs: [standard](docs/usps-addresses-v3r2_4.yaml), [Enhanced](docs/usps-enhanced-addresses-v3r2.yaml)
+index :: - [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md) — provider env vars, DPV→status map, quotas
+# A second link to a doc the index already links; it pays for the runbook's index entry.
+tighten :: - Google provider uses ADC — no API key; IAM roles → [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md)
+# @run end

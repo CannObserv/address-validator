@@ -4,3 +4,24 @@
 docs/DEPLOYMENT.md :: retarget :: #scheduled-timers
 # Same CR round: the repo .env holds every GH_TOKEN* PAT, not only GH_TOKEN (see context-loss-ok).
 docs/DEPLOYMENT.md :: disproven :: GH_TOKEN
+
+# 2026-12-28, GH #516: names that lived only in the false `factory.py` lines, and the retired
+# canary's crontab schedule (`crontab -l` has no such entry). The classes and the registry attributes
+# still exist; what was disproven is that they are module globals in `factory.py`. Evidence: context-loss-ok, same date.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+disproven :: factory.py
+disproven :: USPSProvider
+disproven :: GoogleProvider
+disproven :: _usps_provider
+disproven :: _google_provider
+disproven :: _http_client
+disproven :: _caching_provider
+disproven :: 23 16 7-8 8 *
+# @run end
+# Same issue: the Enhanced spec is now vendored as usps-addresses-v3r2_5.yaml, the name USPS publishes.
+# @run base=fe2e04e5fc65 file=docs/VALIDATION-PROVIDERS.md
+retarget :: docs/usps-enhanced-addresses-v3r2.yaml
+# @run end
+# @run base=fe2e04e5fc65 file=AGENTS.md
+retarget :: usps-enhanced-addresses-v3r2.yaml
+# @run end
