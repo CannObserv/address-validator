@@ -180,8 +180,11 @@ single-line format convention.
 **Response:**
 
 ```json
-{"status": "ok", "api_version": "2"}
+{"status": "ok", "api_version": "2", "database": "ok", "libpostal": "ok", "revision": "dev"}
 ```
+
+`revision` is the build the service is running: the commit id of its release, or
+`dev` from a source checkout.
 
 No authentication required.
 

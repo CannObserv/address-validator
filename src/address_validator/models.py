@@ -239,6 +239,12 @@ class HealthResponseV2(BaseModel):
     api_version: Literal["2"] = "2"
     database: Literal["ok", "error", "unconfigured"] = "unconfigured"
     libpostal: Literal["ok", "unavailable"] = "unavailable"
+    revision: str = Field(
+        description=(
+            "Build the service is running: the 12-character commit id of its release, "
+            "`dev` from a source checkout, or `unknown` if the release has lost its id."
+        )
+    )
 
 
 class WarningCodesMixin(BaseModel):

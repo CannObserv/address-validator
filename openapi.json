@@ -195,6 +195,11 @@
             "title": "Libpostal",
             "type": "string"
           },
+          "revision": {
+            "description": "Build the service is running: the 12-character commit id of its release, `dev` from a source checkout, or `unknown` if the release has lost its id.",
+            "title": "Revision",
+            "type": "string"
+          },
           "status": {
             "default": "ok",
             "enum": [
@@ -205,6 +210,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "revision"
+        ],
         "title": "HealthResponseV2",
         "type": "object"
       },
