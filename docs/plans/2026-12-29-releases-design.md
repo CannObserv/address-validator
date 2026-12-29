@@ -111,7 +111,7 @@ PR 2 is deployed the current way, before PR 3 merges. The cutover's way back nee
 | `IMPORT_MODULES` | Empty. The core imports with `python -I`, which can't find this app, since the project isn't installed in the venv [measured] |
 | `REVISION_PROBE` | Adds `src` to the path, then prints the build as the app reads it |
 | `ENABLE_NEW` | Empty until the drift monitor exists |
-| `KEEP` | 5: up to 2.6 GB, against 14 GB free [measured: 364 MB a release] |
+| `KEEP` | 5, plus the linked and the replaced release: seven at most, 2.6 GB at 364 MB each, against 14 GB free [measured] |
 
 - **`build_extra`** adds the patching-hosts skill at the pinned commit.
 - **`post_build_check`** imports the app and each Python script a unit runs, checks for a single Alembic head, and loads the custom model.
