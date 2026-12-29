@@ -250,6 +250,17 @@ def test_a_fall_back_to_the_bundled_model_fails_the_deploy(harness):
     assert "fell back to the bundled model" in result.stderr
 
 
+def test_an_unread_journal_is_said_not_passed_over(harness):
+    said = harness.deploy()
+    assert said.returncode == 0, said.stderr
+    assert "no journal lines from" in said.stderr
+    harness.journal(API, "Application startup complete.")
+    harness.push()
+    said = harness.deploy()
+    assert said.returncode == 0, said.stderr
+    assert "no journal lines from" not in said.stderr
+
+
 def test_the_fallback_message_is_the_apps():
     """The text ``verify`` looks for, in every fallback the app logs."""
     source = (REPO / "src/address_validator/core/pipeline_version.py").read_text()

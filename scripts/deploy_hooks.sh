@@ -169,6 +169,10 @@ verify() { # <unit> <want>
   fi
   sudo -n journalctl --sync 2>/dev/null || :
   lines="$(journalctl --quiet --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$id")"
+  # Health passed, so an unread journal is said, not failed.
+  if [[ -z "$lines" ]]; then
+    note "no journal lines from $1's new process, so a fall back to the bundled model would not show"
+  fi
   if [[ "$lines" == *"using bundled model"* ]]; then
     note "$1 on $2 fell back to the bundled model: see CUSTOM_MODEL_PATH, and journalctl -u $1"
     return 1
