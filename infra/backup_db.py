@@ -25,7 +25,7 @@ phase and monthly tier. Built to be dumb in the ways that keep a backup honest:
   bucket's 30-day lifecycle rule. A 412 is ``unchanged`` only when the object
   there records this dump's sha256.
 - **Loud failure, loud silence.** A failed run exits non-zero
-  (``OnFailure=unit-failure@``) and checks in ``alert``; a good one checks in
+  (``OnFailure=``) and checks in ``alert``; a good one checks in
   ``ok`` (``status_checkin.py``). co-status alarms when neither arrives.
 
 **PII.** The dump carries ``audit_log`` (``raw_input``, raw client IPs) and the

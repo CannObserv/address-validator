@@ -17,10 +17,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-INFRA = Path(__file__).resolve().parents[2] / "infra"
-SCRIPT = INFRA / "address-validator-liveness.sh"
-SERVICE = INFRA / "address-validator-liveness.service"
-TIMER = INFRA / "address-validator-liveness.timer"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = REPO_ROOT / "infra" / "address-validator-liveness.sh"
+SERVICE = REPO_ROOT / "deploy" / "address-validator-liveness.service"
+TIMER = REPO_ROOT / "deploy" / "address-validator-liveness.timer"
 KEY_FILE = "/etc/address-validator/status-checkin.key"
 # co-address-validator-live, as requested on CannObserv/status
 MONITOR_INTERVAL_SECONDS = 300

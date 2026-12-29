@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Push a failed unit to notifier; the journal line stays the fallback (#232).
 
-The second ``ExecStart=`` of ``infra/unit-failure@.service``. The first — the
-``logger -t unit-failure`` crit line — has already run, so nothing here is
-load-bearing for the fallback. The unit also prefixes this command with ``-``:
+The second ``ExecStart=`` of ``deploy/address-validator-unit-failure@.service``.
+The first — the ``logger -t unit-failure`` crit line — has already run, so
+nothing here is load-bearing for the fallback. The unit also prefixes this command with ``-``:
 fail-open is enforced by systemd, not only by the catch-all in ``main()``.
 
 Usage:
@@ -16,7 +16,7 @@ Env vars (``/etc/address-validator/.env``):
     NOTIFIER_UNIT_FAILURE_CHANNEL_IDS   comma-separated channel ULIDs
 
 Set by systemd (>= 251) for an ``OnFailure=`` handler; absent on a manual
-run of ``unit-failure@<unit>.service``:
+run of ``address-validator-unit-failure@<unit>.service``:
     MONITOR_SERVICE_RESULT, MONITOR_EXIT_CODE, MONITOR_EXIT_STATUS, MONITOR_INVOCATION_ID
 """
 

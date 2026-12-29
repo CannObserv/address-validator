@@ -23,7 +23,7 @@
 --                   `address_validator_test*` databases.
 --                   Reached only by peer auth over the local socket (pg_hba's
 --                   `local all all peer`) from the OS user of the same name:
---                   the dynamic user infra/address-validator-backup.service
+--                   the dynamic user deploy/address-validator-backup.service
 --                   allocates for each run, which exists only while it runs.
 --
 -- ONCE PER CLUSTER, before the backup's first run. A role is cluster state,

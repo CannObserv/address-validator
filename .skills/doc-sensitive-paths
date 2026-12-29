@@ -81,6 +81,7 @@ db/tables.py
 # --- Deployment surface: units, timers, and ops scripts documented in
 #     AGENTS.md "Deployment"/"Infrastructure", docs/DEPLOYMENT.md, docs/TIMERS.md
 #     and docs/SENSITIVE-AREAS-INFRA.md ---
+deploy/
 infra/
 scripts/
 .env.test

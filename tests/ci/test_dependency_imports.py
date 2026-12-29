@@ -39,7 +39,11 @@ SOURCE_DIRS: tuple[str, ...] = ("src", "scripts", "infra")
 # The witness is what keeps an entry honest: drop the last `Form(` and
 # python-multipart stays declared for nothing, unless a test checks it.
 NEEDED_WITHOUT_IMPORT: dict[str, tuple[str, str, str]] = {
-    "uvicorn": ("infra/address-validator.service", "bin/uvicorn ", "The server the unit runs."),
+    "uvicorn": (
+        "deploy/address-validator.service",
+        "' uvicorn address_validator.main:app",
+        "The server the unit runs.",
+    ),
     "python-multipart": ("src/**/*.py", "Form(", "FastAPI parses every Form(...) body with it."),
     "jinja2": ("src/**/*.py", "Jinja2Templates", "FastAPI's template engine imports it."),
     "email-validator": (

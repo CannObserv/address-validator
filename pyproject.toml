@@ -79,6 +79,8 @@ exclude_lines = [
 line-length = 100
 target-version = "py312"
 exclude = [".venv", "skills-vendor"]
+# Installed by deploying-releases and checked by its sha256: a --fix would edit it (#485).
+extend-exclude = ["tests/deploy/deploy_harness.py"]
 
 [tool.ruff.lint]
 select = [

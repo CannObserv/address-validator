@@ -1,0 +1,17 @@
+[Unit]
+Description=Sweep expired validation-cache rows
+After=network.target postgresql.service
+OnFailure=address-validator-unit-failure@%n.service
+
+[Service]
+Type=oneshot
+User=exedev
+WorkingDirectory=/srv/address-validator/live
+# The release is root's and read-only, its bytecode already compiled.
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/address-validator/.env
+# From the release WorkingDirectory= resolved to, never through live: Python takes
+# sys.prefix from the path it was started by, so a run still going after a switch
+# would import the next release's packages (gregoryfoster/skills#649).
+ExecStart=/bin/sh -c 'r=$$(pwd -P); export PYTHONPATH="$$r/src"; exec "$$r/.venv/bin/$$0" "$$@"' python infra/sweep_cache.py
+SyslogIdentifier=%N

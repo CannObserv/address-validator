@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Alert when audit_log holds rows past AUDIT_RETENTION_DAYS (#249).
 
-``audit-archive`` failing is reported by its ``OnFailure=`` hook. It *not
+``address-validator-audit-archive`` failing is reported by its ``OnFailure=`` hook. It *not
 running* is not: a disabled timer, a removed unit or a moved path (#109, #228)
 fails nothing, and rows past retention, ``raw_input`` PII included, pile up
 silently. This daily check reads the oldest row's timestamp and dispatches the
@@ -15,7 +15,7 @@ Exit status:
     0  no breach; or a breach dispatched; or a breach with the notifier config
        unset or incomplete (journal only, as ``notify_unit_failure.py`` does)
     1  the check could not run (config, database), or a breach reached no
-       channel, so ``unit-failure@`` reports the run and its WARNING lines
+       channel, so the ``OnFailure=`` handler reports the run and its WARNING lines
 
 The key is ``archive-age:<UTC date>``. Notifier records a dispatch under it even
 when every channel fails, so a same-day re-run replays that ``failed`` result,
@@ -162,7 +162,7 @@ async def _alert(
             getattr(exc, "status_code", None) or exc,
         )
         return 1
-    except Exception:  # any failure to alert is reported through unit-failure@
+    except Exception:  # any failure to alert is reported through OnFailure=
         logger.warning("archive-age dispatch failed unexpectedly", exc_info=True)
         return 1
     if status in DELIVERED:
@@ -188,7 +188,7 @@ async def run(
         return 1
     try:
         oldest = await _read_oldest(dsn)
-    except Exception as exc:  # the checker failed: exit 1 so unit-failure@ reports it
+    except Exception as exc:  # the checker failed: exit 1 so OnFailure= reports it
         logger.error("could not read audit_log: %s: %s", type(exc).__name__, exc)
         return 1
 
@@ -214,7 +214,7 @@ async def run(
         return 0
     logger.warning(
         "oldest audit_log row %s is %d days old: past AUDIT_RETENTION_DAYS=%d + %d grace "
-        "(threshold %s); is audit-archive.timer running?",
+        "(threshold %s); is address-validator-audit-archive.timer running?",
         _fmt(oldest),
         report.age_days,
         retention,

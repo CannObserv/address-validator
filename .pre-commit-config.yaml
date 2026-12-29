@@ -26,7 +26,8 @@ repos:
         # -x: follow `# shellcheck source=` even when the sourced file isn't
         # among the commit's files, else SC1091 fails the hook (#322)
         args: [-x]
-        files: ^(infra|tests/shell)/.*\.sh$
+        # scripts/deploy.sh is the installed core, checked upstream (#485)
+        files: ^((infra|tests/shell)/.*|scripts/deploy_hooks)\.sh$
   - repo: local
     hooks:
       - id: libpostal-probe-test
@@ -40,12 +41,6 @@ repos:
         language: system
         entry: bash tests/shell/address-validator-liveness-test.sh
         files: '^(infra/(address-validator-liveness\.sh|journal-warn\.sh)|tests/shell/address-validator-liveness-test\.sh)$'
-        pass_filenames: false
-      - id: install-units-test
-        name: install-units sandbox tests
-        language: system
-        entry: bash tests/shell/install-units-test.sh
-        files: '^(infra/install-units\.sh|tests/shell/install-units-test\.sh)$'
         pass_filenames: false
       - id: build-tailwind-css
         name: Build Tailwind CSS

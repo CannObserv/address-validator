@@ -2,11 +2,12 @@
 Description=address-validator liveness: probe /api/v2/health, check in to co-status (#255)
 # Fires only on a broken run (a bug, an OOM kill, a timeout): probe outcomes and
 # co-status failures exit 0, and co-status pages for those. Rule in the script's header.
-OnFailure=unit-failure@%n.service
+OnFailure=address-validator-unit-failure@%n.service
 
 [Service]
 Type=oneshot
 User=exedev
+WorkingDirectory=/srv/address-validator/live
 # Keeps `journalctl -t address-validator-liveness`
 SyslogIdentifier=address-validator-liveness
 # co-status monitor co-address-validator-live (CannObserv/status#50). Not a
@@ -19,7 +20,7 @@ Environment=LIVENESS_MONITOR_ID=01M5B7W1XK1WPGDZPXTWYTMDPE
 # Not an empty value: systemd 255 ignores that as invalid syntax (#354).
 SetCredential=status-checkin.key:\n
 LoadCredential=status-checkin.key:/etc/address-validator/status-checkin.key
-ExecStart=/home/exedev/address-validator/infra/address-validator-liveness.sh
+ExecStart=/bin/bash infra/address-validator-liveness.sh
 # The probe's retry is ~20 s (25 s with a hung API), co-status's two calls
 # 5 + 10 s. A hung run must not outlast the 5-minute interval (#249).
 TimeoutStartSec=60

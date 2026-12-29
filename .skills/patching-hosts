@@ -30,12 +30,12 @@ patch-due 01MA4XAJ00TX24VHJX4HXS6PZF
 # owner's, minted for this VM name (docs/TIMERS.md).
 report address-validator http://provisioner:9000 /etc/patching-hosts/inventory-key at 11:40
 
-# Daily 02:30 address-validator-backup (#240; done by 02:45, its timeout),
-# 03:00 audit-archive, 04:00 cache-sweep, 05:15 +30min cannobserv-disk-gc
-# (Provisioner's, #326), 06:00 archive-age-check (After=audit-archive).
-# cannobserv-disk-headroom.timer fires every 10 min, read-only like libpostal-probe;
-# it isn't in infra/, so FREQUENT_PROBES doesn't list it.
-# libpostal-probe.timer fires every 2 min and has no quiet range: a read-only
+# Daily, each address-validator-<name>: 02:30 backup (#240; done by 02:45, its
+# timeout), 03:00 audit-archive, 04:00 cache-sweep, 05:15 +30min cannobserv-disk-gc
+# (Provisioner's, #326), 06:00 archive-age-check (After= the archive).
+# cannobserv-disk-headroom.timer fires every 10 min, read-only like the libpostal
+# probe; it isn't in deploy/, so FREQUENT_PROBES doesn't list it.
+# address-validator-libpostal-probe.timer fires every 2 min and has no quiet range: a read-only
 # liveness probe, declared in FREQUENT_PROBES (the test) with its sizing (#256).
 quiet 02:30-06:15
 # wslcb-licensing-tracker calls this host from timers on America/Los_Angeles
@@ -53,7 +53,7 @@ service libpostal.service
 exception ordering:libpostal.service 2027-06-30 stateless parser sidecar; never touches Postgres, so no After= on it
 
 # No journal:volatile exception: the journal persists since #241 (flush unmasked,
-# 512M cap, infra/journald.conf.d/). The probe reads files under /var/log/journal,
+# 512M cap, deploy/journald.conf.d/). The probe reads files under /var/log/journal,
 # so a re-mask shows up as a finding again; so does tests/unit/test_journald_config.py.
 
 # Liveness: 503 when degraded. Open route; libpostal state doesn't affect it.
@@ -71,7 +71,7 @@ health getent ahostsv4 apis.usps.com >/dev/null && getent ahostsv4 addressvalida
 # A recovery line, not a health line: it writes audit rows and can spend a
 # provider call, so it runs only after a step restarts Postgres and after the
 # reboot, never on every probe (knob.md, gregoryfoster/skills#423).
-recovery /home/exedev/address-validator/.venv/bin/python /home/exedev/address-validator/infra/patching_recovery_check.py
+recovery /srv/address-validator/live/.venv/bin/python /srv/address-validator/live/infra/patching_recovery_check.py
 
 # Recovery point: the nightly backup (#240, docs/RECOVERY.md). recovery-point.sh
 # starts it and needs that run to succeed, instead of writing its own dump,
@@ -81,9 +81,12 @@ datastore postgres postgresql@16-main address_validator
 # "backup uploaded: gs://..." line (infra/backup_db.py DONE_LOG_FORMAT) for
 # provisioner's offnode backup-log. Not unchanged, not failed: a miss refuses.
 backup address-validator-backup.service postgresql@16-main object=backup[[:space:]]uploaded:[[:space:]]gs://[^/]+/([^[:space:]]+\.dump)
-# The restarter scan matches the usage docstring ("by hand only through
-# ``systemctl start``"), not a call: the backup starts and restarts nothing.
-exception not-restarter:address-validator-backup.service 2027-06-30 backup_db.py:39 is its usage docstring, not a call; the backup restarts nothing (#240)
+# The restarter scan can't follow the units' wrapper, which starts python from the
+# release live names (#485). tests/unit/test_patching_knob.py reads each unit's
+# script in its place, so a new unit is checked there. The first line covers every
+# unit whose OnFailure= names the handler; the second, each timer's service.
+exception not-restarter:address-validator-unit-failure@.service 2027-06-30 the failure handler: one journal line and one notifier dispatch, starts nothing (#232)
+exception not-restarter:address-validator-*.service 2027-06-30 wrapped units the scan can't follow; none restarts a service, held by test_patching_knob.py (#485)
 exception database:address_validator_test 2027-06-30 test fixtures only; rebuilt by alembic upgrade head on every test run
 exception database:address_validator_test_rehearsal 2027-06-30 the backup rehearsal's restore target; emptied and reloaded by every test run (#240)
 

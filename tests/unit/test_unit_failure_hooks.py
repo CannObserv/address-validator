@@ -3,12 +3,12 @@
 audit-archive and docker-prune failed every night for months after #109 and
 nobody noticed: a failed oneshot only sets ``failed`` state, which nothing
 reads. Each timer's service therefore carries
-``OnFailure=unit-failure@%n.service``, and that template logs one line tagged
-``unit-failure`` at ``crit`` priority (``journalctl -t unit-failure``).
+``OnFailure=address-validator-unit-failure@%n.service``, and that template logs one
+line tagged ``unit-failure`` at ``crit`` priority (``journalctl -t unit-failure``).
 
 Guarded here:
 
-- a new ``infra/*.timer`` whose service lacks the hook — the failure is silent again;
+- a new ``deploy/*.timer`` whose service lacks the hook — the failure is silent again;
 - a restarting (``Restart=``) service without the hook, or with it but without
   ``RestartMode=direct`` and a reachable start limit (#248). Under the default
   ``RestartMode=normal`` every crash passes through ``failed`` and fires the hook
@@ -26,9 +26,9 @@ from pathlib import Path
 
 import pytest
 
-INFRA = Path(__file__).resolve().parents[2] / "infra"
-HOOK = "OnFailure=unit-failure@%n.service"
-HANDLER = INFRA / "unit-failure@.service"
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
+HOOK = "OnFailure=address-validator-unit-failure@%n.service"
+HANDLER = DEPLOY / "address-validator-unit-failure@.service"
 
 
 def _section(path: Path, name: str) -> list[str]:
@@ -44,7 +44,7 @@ def _section(path: Path, name: str) -> list[str]:
     return lines
 
 
-TIMER_SERVICES = sorted(t.with_suffix(".service") for t in INFRA.glob("*.timer"))
+TIMER_SERVICES = sorted(t.with_suffix(".service") for t in DEPLOY.glob("*.timer"))
 
 
 def test_timers_exist() -> None:
@@ -67,7 +67,7 @@ def _restarts(service: Path) -> bool:
     return _settings(service, "Service").get("Restart", "no") != "no"
 
 
-RESTARTING_SERVICES = sorted(s for s in INFRA.glob("*.service") if _restarts(s))
+RESTARTING_SERVICES = sorted(s for s in DEPLOY.glob("*.service") if _restarts(s))
 
 
 def test_restarting_services_exist() -> None:

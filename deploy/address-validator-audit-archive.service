@@ -1,12 +1,14 @@
 [Unit]
 Description=Archive expired audit_log rows to GCS
 After=network.target postgresql.service
-OnFailure=unit-failure@%n.service
+OnFailure=address-validator-unit-failure@%n.service
 
 [Service]
 Type=oneshot
 User=exedev
-WorkingDirectory=/home/exedev/address-validator
+WorkingDirectory=/srv/address-validator/live
+# The release is root's and read-only, its bytecode already compiled.
+Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=/etc/address-validator/.env
 # The IP HMAC key is a credential, never an env var (#352): .env is also the
 # API's, so a key there sits in its /proc/<pid>/environ. Root-only file, read
@@ -15,12 +17,12 @@ EnvironmentFile=/etc/address-validator/.env
 # before exec. Not an empty value: systemd 255 ignores that as invalid syntax.
 SetCredential=audit-ip-hmac.key:\n
 LoadCredential=audit-ip-hmac.key:/etc/address-validator/audit-ip-hmac.key
-Environment=PYTHONPATH=/home/exedev/address-validator/src
-ExecStart=/home/exedev/address-validator/.venv/bin/python /home/exedev/address-validator/infra/archive_audit.py
+# From the release WorkingDirectory= resolved to, never through live: Python takes
+# sys.prefix from the path it was started by, so a run still going after a switch
+# would import the next release's packages (gregoryfoster/skills#649).
+ExecStart=/bin/sh -c 'r=$$(pwd -P); export PYTHONPATH="$$r/src"; exec "$$r/.venv/bin/$$0" "$$@"' python infra/archive_audit.py
+SyslogIdentifier=%N
 # No swap on this host: an overrun must kill this job, not port 8000 (#228).
 # Measured: streamed export of a 298k-row day peaks at ~153 MB RSS (docs/HOST-MEMORY.md).
 MemoryHigh=768M
 MemoryMax=1G
-
-[Install]
-WantedBy=multi-user.target

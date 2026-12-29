@@ -79,8 +79,7 @@ docs/SKILLS.md :: as in the dev-server URL `AGENTS.md` documents
 # new annex's pointer back to its parent.
 docs/SKILLS.md :: 3900 the companion ([DEPLOYMENT.md](DEPLOYMENT.md) → Port map)
 docs/TIMERS.md :: Split out of [DEPLOYMENT.md](DEPLOYMENT.md), which keeps the service unit
-infra/apt-preferences.d/address-validator :: Install: docs/DEPLOYMENT.md.
-infra/install-units.sh :: (docs/DEPLOYMENT.md: unit file and code must move together)
+deploy/apt-preferences.d/address-validator :: Install: docs/DEPLOYMENT.md.
 tests/unit/test_patching_knob.py :: not installed yet (docs/DEPLOYMENT.md)
 docs/SENSITIVE-AREAS-INFRA.md :: Application code: [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md)
 docs/SOCRATICODE.md :: dropped and [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md) records as a read-time

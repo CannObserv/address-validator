@@ -1,0 +1,35 @@
+# Migrates the production database from release %i, a sha12 (#485).
+# The deploy's migrate hook starts it before the switch, so the migration runs
+# from the release being deployed, never the one running. A unit, so systemd
+# reads the DSN from the env file exactly as it does for the API, and the deploy
+# never holds it.
+[Unit]
+Description=address-validator database migration from release %i
+After=network.target postgresql.service
+# No OnFailure=: the deploy that started it stops, and reports the failure.
+
+[Service]
+Type=oneshot
+User=exedev
+WorkingDirectory=/srv/address-validator/releases/%i
+EnvironmentFile=/etc/address-validator/.env
+Environment=PYTHONPATH=/srv/address-validator/releases/%i/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+# schema_state exits 0 for a database current or ahead (a rollback: nothing to
+# do), 3 for one behind or empty (upgrade), 1 for a failure. systemd expands $
+# itself, so the shell's own is $$.
+ExecStart=/bin/sh -c '/srv/address-validator/releases/%i/.venv/bin/python -m address_validator.db.schema_state; rc=$$?; if [ $$rc -eq 3 ]; then exec /srv/address-validator/releases/%i/.venv/bin/alembic upgrade head; fi; exit $$rc'
+SyslogIdentifier=address-validator-migrate
+# A migration waiting on a lock the running API holds fails the deploy, with
+# nothing switched, instead of hanging it.
+TimeoutStartSec=15min
+# No swap on this host: an overrun must kill this job, not port 8000 (#228).
+MemoryHigh=384M
+MemoryMax=512M
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+# Started by the migrate hook only: no [Install].

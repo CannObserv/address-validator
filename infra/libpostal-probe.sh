@@ -4,10 +4,10 @@
 # libpostal.service alerts on a crashloop (#248), but a container that is up
 # and wedged, or a Docker port proxy that accepts and then drops (#239), never
 # fails the unit, and libpostal never affects /api/v2/health's status. Run by
-# libpostal-probe.timer every 2 minutes as libpostal-probe.service.
+# address-validator-libpostal-probe.timer every 2 minutes.
 #
 # One alert per outage: the run that reaches MISSES_TO_ALERT consecutive
-# misses exits 1, so OnFailure=unit-failure@ fires once. Later misses exit 0.
+# misses exits 1, so OnFailure= fires once. Later misses exit 0.
 # A deliberate restart answers again within seconds (4-7 s measured,
 # 2026-09-29/30), so it costs one miss at most and never alerts.
 #
@@ -22,7 +22,7 @@
 # purpose. The count starts afresh after a stand-down. A state systemctl can't
 # read at all isn't one: it warns and probes anyway.
 #
-# The count lives in RuntimeDirectory= (/run/libpostal-probe), so a reboot
+# The count lives in RuntimeDirectory= (/run/<unit>), so a reboot
 # clears it: misses before a reboot and the boot's warmup aren't consecutive.
 #
 # Exit: 0 answered, below the threshold, past it, or stood down; 1 the
@@ -45,7 +45,7 @@ MISSES_TO_ALERT=3
 ME=libpostal-probe
 
 if [[ -z "${RUNTIME_DIRECTORY:-}" ]]; then
-  journal_warn "$ME: RUNTIME_DIRECTORY unset; run it as libpostal-probe.service"
+  journal_warn "$ME: RUNTIME_DIRECTORY unset; run it as address-validator-libpostal-probe.service"
   exit 2
 fi
 COUNTER="$RUNTIME_DIRECTORY/misses"

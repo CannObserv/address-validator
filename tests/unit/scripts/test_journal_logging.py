@@ -75,20 +75,21 @@ def test_configure_logging_picks_formatter(monkeypatch, journal, expected):
 
 
 INFRA = Path(__file__).resolve().parents[3] / "infra"
-SRC_PATH = "Environment=PYTHONPATH=/home/exedev/address-validator/src"
+DEPLOY = INFRA.parent / "deploy"
+SRC_PATH = 'export PYTHONPATH="$$r/src"; exec'
 
 
 def test_every_unit_running_a_journal_logging_script_has_src_on_path():
     """journal_logging imports address_validator.core.journal (#252). A unit
     without ``src`` on PYTHONPATH fails at import, before it can log anything —
-    for unit-failure@, that is the notifier dispatch."""
+    for the failure handler, that is the notifier dispatch."""
     users = {p.name for p in INFRA.glob("*.py") if "from journal_logging" in p.read_text()}
     assert "notify_unit_failure.py" in users
     checked = set()
-    for unit in INFRA.glob("*.service"):
-        text = unit.read_text()
-        runs = {name for name in users if f"/infra/{name}" in text}
-        if runs:
-            assert SRC_PATH in text.splitlines(), unit.name
-            checked |= runs
+    for unit in DEPLOY.glob("*.service"):
+        for line in unit.read_text().splitlines():
+            runs = {name for name in users if f" python infra/{name}" in line}
+            if runs:
+                assert SRC_PATH in line, unit.name
+                checked |= runs
     assert checked == users, f"no unit found for {users - checked}"

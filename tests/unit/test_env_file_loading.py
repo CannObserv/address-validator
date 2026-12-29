@@ -9,7 +9,7 @@
 
 Dated snapshots (``docs/plans``, ``docs/research``) and the CHANGELOG are not
 current guidance, so they are not scanned. Installed-copy drift is
-``install-units.sh --check``'s job (#228).
+``tests/deploy/test_deploy_units.py``'s job.
 """
 
 from __future__ import annotations
@@ -19,20 +19,21 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 INFRA = REPO / "infra"
+DEPLOY = REPO / "deploy"
 RECIPE = "skills-vendor/gregoryfoster-skills/skills/shipping-work/scripts/pre-ship.sh"
 SOURCED_ENV = re.compile(r"(?:\bsource|(?:^|[;&|]\s*)\.)\s+[^\s`]*\.env\b", re.M)
 
 
 def _current_guidance() -> list[Path]:
     docs = list((REPO / "docs").glob("*.md"))
-    infra = [p for p in INFRA.iterdir() if p.is_file()]
+    infra = [p for d in (INFRA, DEPLOY) for p in d.iterdir() if p.is_file()]
     return sorted(docs + infra + [REPO / "AGENTS.md", REPO / "README.md"]) + sorted(
         (REPO / "skills").glob("*/SKILL.md")
     )
 
 
 def test_no_unit_loads_the_repo_env() -> None:
-    for unit in sorted(INFRA.glob("*.service")):
+    for unit in sorted(DEPLOY.glob("*.service")):
         for path in re.findall(r"^EnvironmentFile=-?(.*)$", unit.read_text(), re.M):
             assert path == "/etc/address-validator/.env", unit.name
 
