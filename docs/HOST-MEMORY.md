@@ -27,15 +27,15 @@ Google providers, not just the tailnet.
 
 ## Reservations
 
-Six defences, all installed rather than tuned at runtime:
+Six defences, all installed rather than tuned at runtime. Each file is in `deploy/`; from the main checkout, `sudo install -D -m 644 deploy/<file> <installed path>`, then the last column:
 
-| What | Where | Install |
+| What | File → installed path | Then |
 |---|---|---|
-| **Parent allocation** — `MemoryLow=1G` on `system.slice` | `infra/system-slice-memory.conf` | `sudo mkdir -p /etc/systemd/system/system.slice.d && sudo cp infra/system-slice-memory.conf /etc/systemd/system/system.slice.d/10-memory-reservation.conf && sudo systemctl daemon-reload` |
-| Service reservation — `MemoryLow=512M`, `OOMScoreAdjust=-500` | `infra/address-validator.service` | `Service unit change` row under [Server lifecycle](DEPLOYMENT.md#server-lifecycle) |
-| Database reservation — `MemoryLow=384M`, **both levels** | `infra/system-postgresql-slice-memory.conf` + `infra/postgresql-memory.conf` | `sudo mkdir -p /etc/systemd/system/system-postgresql.slice.d /etc/systemd/system/postgresql@16-main.service.d && sudo cp infra/system-postgresql-slice-memory.conf /etc/systemd/system/system-postgresql.slice.d/10-memory-reservation.conf && sudo cp infra/postgresql-memory.conf /etc/systemd/system/postgresql@16-main.service.d/10-memory-reservation.conf && sudo systemctl daemon-reload` |
-| Atomic-allocation headroom — `vm.min_free_kbytes = 131072` | `infra/60-address-validator-memory.conf` | `sudo cp infra/60-address-validator-memory.conf /etc/sysctl.d/ && sudo sysctl --system` |
-| A killer that acts before the kernel stalls — libpostal first, then the heaviest session process ([below](#earlyoom-kept-for-libpostal)) | `infra/earlyoom.default` | `sudo apt-get install -y earlyoom && sudo cp infra/earlyoom.default /etc/default/earlyoom && sudo systemctl restart earlyoom` |
+| **Parent allocation** — `MemoryLow=1G` on `system.slice` | `system-slice-memory.conf` → `/etc/systemd/system/system.slice.d/10-memory-reservation.conf` | `sudo systemctl daemon-reload` |
+| Service reservation — `MemoryLow=512M`, `OOMScoreAdjust=-500` | `address-validator.service` | installed by the [deploy](DEPLOYMENT.md#deploying) |
+| Database reservation — `MemoryLow=384M`, **both levels** | `system-postgresql-slice-memory.conf` → `/etc/systemd/system/system-postgresql.slice.d/10-memory-reservation.conf`; `postgresql-memory.conf` → `/etc/systemd/system/postgresql@16-main.service.d/10-memory-reservation.conf` | `sudo systemctl daemon-reload` |
+| Atomic-allocation headroom — `vm.min_free_kbytes = 131072` | `60-address-validator-memory.conf` → `/etc/sysctl.d/60-address-validator-memory.conf` | `sudo sysctl --system` |
+| A killer that acts before the kernel stalls — libpostal first, then the heaviest session process ([below](#earlyoom-kept-for-libpostal)) | `earlyoom.default` → `/etc/default/earlyoom`, after `apt-get install -y earlyoom` | `sudo systemctl restart earlyoom` |
 
 **A templated unit hides an extra level.** `postgresql@16-main.service` is a
 template instance, so systemd files it under an auto-created
@@ -74,7 +74,7 @@ grep '^low ' /sys/fs/cgroup/system.slice/address-validator.service/memory.events
 
 systemctl show address-validator -p OOMScoreAdjust -p MemoryCurrent  # these two are honest
 sysctl vm.min_free_kbytes
-# What earlyoom runs, not whether it is active: want infra/earlyoom.default's args, not -r 3600
+# What earlyoom runs, not whether it is active: want deploy/earlyoom.default's args, not -r 3600
 tr '\0' ' ' < "/proc/$(systemctl show earlyoom -p MainPID --value)/cmdline"; echo
 ```
 
@@ -90,13 +90,13 @@ reservations follow it rather than inventing a second opinion:
 | Service | Health says | Reservation |
 |---|---|---|
 | `libpostal.service` (~1.9 GB) | `libpostal: unavailable`, status stays ok | **none, deliberately** — largest thing on the host, `Restart=always`, and the only one whose loss the service survives. The right thing to lose first. Restarts are capped at 5 in 600s (#248): repeated kills under sustained pressure leave it **down** and alert once — each restart reloads 1.9 GB into the same pressure; recover with `sudo systemctl reset-failed libpostal && sudo systemctl start libpostal`. **Never `docker exec` the server binary into the live container:** gopostal loads the model in Go `init()`, before flags are parsed, so even `-h` loads a second 1.9 GB copy and the `--memory=2.5g` cgroup OOM-kills the sidecar (2026-10-19, #328). Inspect it in a throwaway container instead |
-| `audit-archive.service` (nightly 03:00 UTC oneshot) | — | none; **capped** at `MemoryHigh=768M` / `MemoryMax=1G` so an overrun kills the job inside its own cgroup, not a reserved service (#228). Measured (2026-09-25, 298k-row synthetic day ≈ the 2026-03-12 peak): streamed export peaks at **153 MB** RSS (+45 MB over its 108 MB import baseline); the pre-#228 whole-day `list[dict]` export peaked at 648 MB. Re-measured on pyarrow 26.0.0 (2026-10-17, #321): **155 MB** (+51 MB over 104 MB), against 148 MB for 19.0.1 in the same run. The writer alone on pyarrow 27.0.0 (2026-12-29, #526), without the DB read: **177 MB**, against 158 MB for 26.0.1 in the same run |
-| `archive-age-check.service` (daily 06:00 UTC oneshot, #249) | — | none; **capped** at `MemoryHigh=192M` / `MemoryMax=256M`. Measured (2026-10-15): **58 MB** peak RSS — one `min(timestamp)` query, no app import beyond `db/tables.py` |
-| `libpostal-probe.service` (every-2-min oneshot, #256) | — | none; **capped** at `MemoryHigh=24M` / `MemoryMax=32M`. bash + one `curl`. Measured (2026-10-17, four transient `systemd-run --wait` runs): **0.3–1.6 MB** cgroup memory peak; curl's own RSS is 11 MB, mostly shared library pages charged elsewhere. Headroom is deliberate: an OOM kill fails the run, and a failing run alerts on every tick |
+| `address-validator-audit-archive.service` (nightly 03:00 UTC oneshot) | — | none; **capped** at `MemoryHigh=768M` / `MemoryMax=1G` so an overrun kills the job inside its own cgroup, not a reserved service (#228). Measured (2026-09-25, 298k-row synthetic day ≈ the 2026-03-12 peak): streamed export peaks at **153 MB** RSS (+45 MB over its 108 MB import baseline); the pre-#228 whole-day `list[dict]` export peaked at 648 MB. Re-measured on pyarrow 26.0.0 (2026-10-17, #321): **155 MB** (+51 MB over 104 MB), against 148 MB for 19.0.1 in the same run. The writer alone on pyarrow 27.0.0 (2026-12-29, #526), without the DB read: **177 MB**, against 158 MB for 26.0.1 in the same run |
+| `address-validator-archive-age-check.service` (daily 06:00 UTC oneshot, #249) | — | none; **capped** at `MemoryHigh=192M` / `MemoryMax=256M`. Measured (2026-10-15): **58 MB** peak RSS — one `min(timestamp)` query, no app import beyond `db/tables.py` |
+| `address-validator-libpostal-probe.service` (every-2-min oneshot, #256) | — | none; **capped** at `MemoryHigh=24M` / `MemoryMax=32M`. bash + one `curl`. Measured (2026-10-17, four transient `systemd-run --wait` runs): **0.3–1.6 MB** cgroup memory peak; curl's own RSS is 11 MB, mostly shared library pages charged elsewhere. Headroom is deliberate: an OOM kill fails the run, and a failing run alerts on every tick |
 | `address-validator-liveness.service` (every-5-min oneshot, #255) | — | none; **capped** at `MemoryHigh=24M` / `MemoryMax=32M`. bash + `curl` + `jq`, as `libpostal-probe`. Measured (2026-10-20, four transient `systemd-run --wait` runs of the healthy path, the unit's user, credential and caps): **500–508 KB** cgroup memory peak, ~0.2 s, ~40 ms CPU; the journal keeps no per-unit `memory peak` line on this host. Pass the fallback as `-p 'SetCredential=status-checkin.key:\n'`, as the unit does: the empty value is invalid syntax on systemd 255 — `systemd-run -p` exits 1 before exec, and a unit file ignores the line (#354). Headroom is deliberate: an OOM kill fails the run, and a failing run alerts on every tick |
 | `address-validator-backup.service` (nightly 02:30 UTC oneshot, #240) | — | none; **capped** at `MemoryHigh=384M` / `MemoryMax=512M`: python + `google-cloud-storage`, `pg_dump`, two `pg_restore` reads and a ~7 MB upload. `pg_dump`'s server backend is charged to postgres, not here. **Measured 2026-10-26:** the first run's cgroup `memory.peak` was 79 MiB (83,759,104 bytes) for a 6.9 MB dump in about 2.5 s ([RECOVERY.md](RECOVERY.md#install-and-first-run)) |
-| `cannobserv-disk-gc.service` (daily 05:15 UTC + ≤30 min oneshot, Provisioner's, #326) | — | none; **capped** at `MemoryHigh=384M` / `MemoryMax=512M` by drop-in `infra/cannobserv-disk-gc-memory.conf` (install line in the file; never edit the installed unit). python + `uv cache prune --force` + the docker CLI. Measured 2026-10-30: report-only run **2.2 MB** cgroup peak, 0.7 s; the first pruning run is unmeasured |
-| `cannobserv-disk-headroom.service` (every-10-min oneshot, Provisioner's, #326) | — | none; **capped** at `MemoryHigh=96M` / `MemoryMax=128M` by drop-in `infra/cannobserv-disk-headroom-memory.conf`. python + one check-in. Headroom is deliberate: an OOM kill misses the check-in and co-status pages *has stopped reporting* |
+| `cannobserv-disk-gc.service` (daily 05:15 UTC + ≤30 min oneshot, Provisioner's, #326) | — | none; **capped** at `MemoryHigh=384M` / `MemoryMax=512M` by drop-in `deploy/cannobserv-disk-gc-memory.conf` (install line in the file; never edit the installed unit). python + `uv cache prune --force` + the docker CLI. Measured 2026-10-30: report-only run **2.2 MB** cgroup peak, 0.7 s; the first pruning run is unmeasured |
+| `cannobserv-disk-headroom.service` (every-10-min oneshot, Provisioner's, #326) | — | none; **capped** at `MemoryHigh=96M` / `MemoryMax=128M` by drop-in `deploy/cannobserv-disk-headroom-memory.conf`. python + one check-in. Headroom is deliberate: an OOM kill misses the check-in and co-status pages *has stopped reporting* |
 | everything else in `system.slice` | — | the 128M left undistributed after the two claims below |
 | `postgresql@16-main` (~281 MB) | `database: error` → **HTTP 503** | `MemoryLow=384M` |
 | `address-validator` (~150 MB) | the service itself | `MemoryLow=512M`, `OOMScoreAdjust=-500` |
@@ -126,7 +126,7 @@ A dry run on 2026-09-24 answered that: stock earlyoom takes
 `wof-libpostal-s` (1.9 G), the first row of the table above, so it stays. But
 the stock order rests on RSS alone. After libpostal came the user's session
 bus (`dbus-daemon`), the user manager (`systemd`, `(sd-pam)`) and then
-postgres, fifth: a 503. `infra/earlyoom.default` sets the order instead. It
+postgres, fifth: a 503. `deploy/earlyoom.default` sets the order instead. It
 `--prefer`s libpostal, which is adj 0 and comes back on its own, up to its
 start limit (see the table above). SocratiCode's `qdrant`, `ollama` and
 `llama-server` were preferred too, until the local store retired (#381; dry

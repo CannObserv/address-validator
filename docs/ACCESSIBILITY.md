@@ -13,6 +13,7 @@ Contrast, focus styles, touch targets, ARIA patterns, icons and semantic HTML ar
 - surface: jinja
 - surface: htmx
 - exclude: .skills/doctor.sh
+- exclude: deploy/
 - exclude: infra/
 - exclude: scripts/
 - guard: lint | ship | uv run pytest --no-cov tests/a11y/test_a11y_static.py

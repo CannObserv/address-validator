@@ -70,7 +70,7 @@ How fast an update lands (operator, 2026-12-28):
 4. **Look at Back** on that worktree's [dev server](DEPLOYMENT.md#server-lifecycle), on the four pages with filters (Audit Log, Candidates, an endpoint, a provider): filter twice, go Back twice, then Forward. The URL, the filter fields and the table must agree each time. The announcement guard doesn't cover this. CI runs that guard on the PR.
 5. **Destroy that worktree** (`--descoped "gated by the merge path next"`), because the merge path makes its own. If `main` has moved since step 2, first merge `origin/main` into the branch and push: the merge path would ask Dependabot for a rebase it now refuses, and wait 20 minutes for it. Then run the merge path.
 
-It is live as soon as the main checkout pulls, with no restart. Run `npm ci` there after the pull, or `npm run test:js` fails in that checkout.
+It is live at the next deploy. Run `npm ci` in the main checkout after the pull, or `npm run test:js` fails in that checkout.
 
 **When 4.x arrives**, probably early in 2027 when npm's `latest` moves to it, do all three:
 
@@ -196,8 +196,8 @@ Three cases the first batch hit (#384):
 
 Then, by what the PR touched:
 
-- **Runtime** (`runtime` group, a runtime major, or a security update to a runtime package): live only after the deploy, which is its own approval. Pull the main checkout, `uv sync`, then `sudo systemctl restart address-validator`, outside the `quiet` ranges in `.skills/patching-hosts` (re-read `date -u` first).
-- **htmx**: live once the main checkout pulls, with no restart. Then run `npm ci` there.
+- **Runtime** (`runtime` group, a runtime major, or a security update to a runtime package): live only after a [deploy](DEPLOYMENT.md#deploying), which is its own approval.
+- **htmx**: live at the next deploy. Run `npm ci` in the main checkout after the pull.
 - **Dev, npm dev tools, pre-commit**: no restart. On any `eslint` PR, check the [npm held rows](#auditing).
 - **`.github/workflows/`**: no PR runs a scheduled-only workflow, so dispatch it once (`gh workflow run context-cadence.yml`, or **Run workflow** in the Actions tab; the PAT can't, so the operator does) and read the run. Never **Re-run** an old run: it replays that run's commit, workflow included (#426: a re-run of a pre-`pr` run pushed straight to `main`).
 

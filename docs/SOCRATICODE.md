@@ -431,7 +431,7 @@ Two things no ignore rule decides. Both are server env, in the `env` block of
 
 | What | Cause | Files | Knob | State |
 |---|---|---|---|---|
-| `infra/` units, timers, `.conf` drop-ins, `earlyoom.default` | extension not built in | 24, 30 KB | `EXTRA_EXTENSIONS=.service,.timer,.conf,.default` | **set** 2026-11-21 |
+| `deploy/` units, timers, `.conf` drop-ins, `earlyoom.default` | extension not built in | 24, 30 KB | `EXTRA_EXTENSIONS=.service,.timer,.conf,.default` | **set** 2026-11-21 |
 | `.github/`, `.pre-commit-config.yaml`, `.claude/settings.json` | the walk is `dot: false` | 14, 4 of them hook symlinks | `INCLUDE_DOT_FILES=true` | not set: `grep` |
 
 Before it, "nightly database backup schedule and memory limit" returned
