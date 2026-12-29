@@ -41,7 +41,10 @@ async def init_engine() -> None:
         logger.debug("engine: VALIDATION_CACHE_DSN not set — skipping engine init")
         return
     logger.debug("engine: creating engine dsn=%s", _redact_dsn(dsn))
-    _engine = create_async_engine(dsn, pool_size=5, max_overflow=10)
+    # pool_pre_ping: a Postgres restart closes the pooled connections, and the
+    # pool would hand one out untested: a 503 from /health, or a cache lookup or
+    # audit write that fails open. Costs ~0.3 ms per checkout (#536).
+    _engine = create_async_engine(dsn, pool_size=5, max_overflow=10, pool_pre_ping=True)
     try:
         await _run_migrations(dsn)
     except Exception:
