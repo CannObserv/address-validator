@@ -194,7 +194,7 @@ the cause: `sudo systemctl reset-failed address-validator && sudo systemctl star
 `GET /api/v2/health` is open (no `X-API-Key`) and is the readiness check for
 every restart above:
 
-- `/api/v2/health` → `{"status": "ok"|"degraded", "api_version": "2", "database": "ok"|"error"|"unconfigured", "libpostal": "ok"|"unavailable"}`; HTTP 503 when degraded (libpostal state does NOT affect HTTP status)
+- `/api/v2/health` → `{"status": "ok"|"degraded", "api_version": "2", "database": "ok"|"error"|"unconfigured", "libpostal": "ok"|"unavailable", "revision": "<build>"}`; HTTP 503 when degraded (libpostal state does NOT affect HTTP status). `revision` is the `REVISION` file at the root of the running code, read at start: `dev` without one, `unknown` if it is empty (#485)
 
 ```bash
 curl -s http://localhost:8000/api/v2/health | jq .

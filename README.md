@@ -180,8 +180,11 @@ single-line format convention.
 **Response:**
 
 ```json
-{"status": "ok", "api_version": "2"}
+{"status": "ok", "api_version": "2", "database": "ok", "libpostal": "ok", "revision": "dev"}
 ```
+
+`revision` is the build the service is running: the commit id of its release, or
+`dev` from a source checkout.
 
 No authentication required.
 
@@ -247,6 +250,7 @@ src/address_validator/
     address_format.py          # Canonical single-line address string builder
     countries.py               # SUPPORTED_COUNTRIES (US+CA), VALID_ISO2, check_country()
     errors.py                  # APIError, api_error_response()
+    revision.py                # REVISION — the build id /api/v2/health reports
     logging.py                 # build_json_formatter() — single source of the JSON log schema
     log_config.json            # uvicorn --log-config (dictConfig) sharing that formatter
     tls.py                     # trusted() — certifi-only SSLContext for every httpx2 client
@@ -269,6 +273,7 @@ src/address_validator/
     validation/                # Provider abstraction (USPS, Google, chain, cache, pipeline)
   db/
     engine.py                  # AsyncEngine singleton + Alembic migration runner
+    schema_state.py            # Database revision vs the code's: behind, current or ahead
     tables.py                  # SQLAlchemy Core Table definitions
   usps_data/                   # Pub 28 lookup tables (suffixes, directionals, states, units, routes)
   canada_post_data/            # Canada Post lookup tables (provinces, suffixes, directionals)

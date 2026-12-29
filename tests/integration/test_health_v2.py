@@ -24,6 +24,15 @@ class TestHealthV2:
         # assertions are covered by test_libpostal_ok and
         # test_libpostal_unavailable_does_not_degrade_status.
 
+    def test_revision_is_the_build_the_process_started_from(
+        self, client, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``dev`` from a checkout; in a release, what the deploy's verify reads (#485)."""
+        assert client.get("/api/v2/health").json()["revision"] == "dev"
+
+        monkeypatch.setattr("address_validator.routers.v2.health.REVISION", "0123456789ab")
+        assert client.get("/api/v2/health").json()["revision"] == "0123456789ab"
+
     def test_health_no_auth_required(self, client_no_auth) -> None:
         """Health check must be accessible without an API key."""
         response = client_no_auth.get("/api/v2/health")
@@ -64,6 +73,13 @@ class TestHealthV2:
         assert response.status_code == 503
         assert response.json()["status"] == "degraded"
         assert response.json()["database"] == "error"
+        assert response.json()["revision"] == "dev"
+
+    def test_revision_with_no_database(self, client, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(client.app.state, "engine", None)
+        body = client.get("/api/v2/health").json()
+        assert body["database"] == "unconfigured"
+        assert body["revision"] == "dev"
 
     def test_libpostal_ok(self, client, monkeypatch: pytest.MonkeyPatch) -> None:
         """When libpostal sidecar is reachable, libpostal field is 'ok'."""

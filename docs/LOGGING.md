@@ -87,6 +87,7 @@ On the host, `journalctl -u address-validator -p warning` shows full tracebacks.
 | Audit invariant violated (NULL fields on 2xx validate) | `WARNING` | `middleware.audit` | `endpoint=`, missing field names, `request_id` |
 | Response warning matched no catalogued template; coded `unrecognized` (should never fire; at most once per response, GH #338) | `WARNING` | `core.warning_codes` | count only — never the warning text, which can carry address fragments, `request_id` |
 | Application startup failed (any exception before the lifespan `yield`; re-raised, so uvicorn exits) | `ERROR` | `main` | fixed message; `exc_info` + `exc_type` — the tail sends only `exc_type` (#252) |
+| Database schema ahead of this build at boot: starts without migrating, as after a rollback (#485) | `WARNING` | `db.engine` | both revisions |
 | libpostal sidecar reachable at boot | `INFO` | `main` | `libpostal_url` |
 | libpostal sidecar not reachable at boot (starts degraded; CA parse → 503) | `WARNING` | `main` | `libpostal_url`, reason — exception class name (`RemoteProtocolError`, `ConnectError`, `ReadTimeout`, `RuntimeError`) or `HTTP <status>`, never `str(exc)` (#244) |
 | libpostal sidecar unavailable (any `httpx2.RequestError`, incl. disconnect during warmup — #239) | `WARNING` | `services.libpostal_client` | httpx2 error message (never carries the request URL), `request_id` |
