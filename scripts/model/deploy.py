@@ -1,12 +1,18 @@
-"""Deploy a trained usaddress model to the application.
+"""Put a trained usaddress model into the app, in two steps.
 
-Copies the model to the committed deployment path and validates it loads.
+1. Stage: validate the model, copy it to the committed path and set the batch
+   manifest's ``deployed`` flag. Commit both, merge, and deploy the merge
+   (docs/DEPLOYMENT.md). Nothing is restarted here: the service loads the model
+   its own build carries, not this checkout's.
 
-Usage:
-    python scripts/model/deploy.py --model training/models/usaddr-multi-unit.crfsuite
-    python scripts/model/deploy.py --model training/models/usaddr-multi-unit.crfsuite --restart
-    python scripts/model/deploy.py --model training/models/usaddr-multi-unit.crfsuite --restart
-        --smoke-test
+       python scripts/model/deploy.py --model training/models/usaddr-multi-unit.crfsuite
+
+2. Mark: after that deploy, move the batch to ``deployed`` in the database.
+   Refuses unless the model where the service runs is the one named. Needs
+   ``VALIDATION_CACHE_DSN``.
+
+       python scripts/model/deploy.py --model training/models/usaddr-multi-unit.crfsuite \\
+           --mark-deployed --batch multi_unit
 """
 
 from __future__ import annotations
@@ -18,20 +24,21 @@ import os
 import shutil
 import subprocess
 import sys
-import time
-import urllib.request
 from pathlib import Path
 
 import pycrfsuite
 import usaddress
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-DEPLOY_DIR = PROJECT_ROOT / "src" / "address_validator" / "custom_model"
-DEPLOY_PATH = DEPLOY_DIR / "usaddr-custom.crfsuite"
+MODEL_IN_TREE = Path("src/address_validator/custom_model/usaddr-custom.crfsuite")
+DEPLOY_PATH = PROJECT_ROOT / MODEL_IN_TREE
 BATCHES_DIR = PROJECT_ROOT / "training" / "batches"
+SERVICE = "address-validator.service"
 
 # Ensure the src/ layout is importable when run directly
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from address_validator.core.pipeline_version import fingerprint_model_file  # noqa: E402
 
 
 def _validate_model(model_path: Path) -> bool:
@@ -57,7 +64,7 @@ def _validate_model(model_path: Path) -> bool:
 
 
 def _update_manifest_deployed(model_name: str) -> None:
-    """Mark the corresponding manifest as deployed."""
+    """Mark the corresponding manifest as deployed: true once its commit is."""
     for manifest_file in sorted(BATCHES_DIR.rglob("manifest.json")):
         with manifest_file.open() as f:
             manifest = json.load(f)
@@ -70,8 +77,42 @@ def _update_manifest_deployed(model_name: str) -> None:
     print(f"Warning: no manifest found for model '{model_name}'")
 
 
-async def _transition_batch(dsn: str, batch_slug: str) -> None:
-    """Transition batch to deployed status and advance step. Tolerates gracefully."""
+def _service_directory() -> Path | None:
+    """Where the service runs, its link followed to the release; None without the unit."""
+    result = subprocess.run(  # noqa: S603
+        ["systemctl", "show", SERVICE, "--property=WorkingDirectory", "--value"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    directory = result.stdout.strip()
+    return Path(directory).resolve() if result.returncode == 0 and directory else None
+
+
+def _service_has(model_path: Path) -> bool:
+    """Whether the model in the service's own tree is *model_path*. Says why not."""
+    directory = _service_directory()
+    if directory is None:
+        print(f"Error: cannot tell where {SERVICE} runs", file=sys.stderr)
+        return False
+    served = directory / MODEL_IN_TREE
+    if not served.is_file():
+        print(f"Error: {SERVICE} runs {directory}, which has no custom model", file=sys.stderr)
+        return False
+    want, have = fingerprint_model_file(model_path), fingerprint_model_file(served)
+    if want != have:
+        print(
+            f"Error: {SERVICE} runs {directory}, whose model is {have}, not {want}. "
+            "Merge and deploy the staged model first.",
+            file=sys.stderr,
+        )
+        return False
+    print(f"{SERVICE} runs {directory}, with model {have}")
+    return True
+
+
+async def _transition_batch(dsn: str, batch_slug: str) -> bool:
+    """Move the batch to deployed and advance its step. False when it couldn't."""
     from sqlalchemy.ext.asyncio import create_async_engine  # noqa: PLC0415
 
     from address_validator.services.training_batches import (  # noqa: PLC0415
@@ -85,8 +126,8 @@ async def _transition_batch(dsn: str, batch_slug: str) -> None:
     try:
         batch_id = await get_batch_id_by_slug(engine, slug=batch_slug)
         if batch_id is None:
-            print(f"Warning: batch slug '{batch_slug}' not found in DB — skipping lifecycle update")
-            return
+            print(f"Error: batch slug '{batch_slug}' not found in DB", file=sys.stderr)
+            return False
         try:
             await transition_status(engine, batch_id=batch_id, target="deployed")
             print(f"Batch '{batch_slug}': status → deployed")
@@ -94,87 +135,60 @@ async def _transition_batch(dsn: str, batch_slug: str) -> None:
             print(f"Warning: could not transition batch status: {exc}")
         await advance_step(engine, batch_id=batch_id, step="deployed")
         print(f"Batch '{batch_slug}': step → deployed")
+        return True
     except Exception as exc:
-        print(f"Warning: DB lifecycle update failed: {exc}")
+        print(f"Error: DB lifecycle update failed: {exc}", file=sys.stderr)
+        return False
     finally:
         await engine.dispose()
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Deploy trained usaddress model")
-    parser.add_argument("--model", required=True, help="Path to .crfsuite model to deploy")
-    parser.add_argument("--restart", action="store_true", help="Restart the service after deploy")
-    parser.add_argument("--smoke-test", action="store_true", help="Run health check after restart")
-    parser.add_argument(
-        "--health-url",
-        default="http://localhost:8000/api/v2/health",
-        help="Health check URL for --smoke-test (default: http://localhost:8000/api/v2/health)",
+def _stage(model_path: Path) -> int:
+    if not _validate_model(model_path):
+        return 1
+    DEPLOY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(model_path, DEPLOY_PATH)
+    print(f"Copied model to {DEPLOY_PATH}")
+    _update_manifest_deployed(model_path.name)
+
+    print("\n--- Next steps ---")
+    print("1. Commit the model and its batch directory, and merge")
+    print("2. Deploy the merge (docs/DEPLOYMENT.md)")
+    print("3. Mark the batch: this command again, with --mark-deployed --batch <slug>")
+    return 0
+
+
+def _mark(model_path: Path, batch_slug: str) -> int:
+    if not _service_has(model_path):
+        return 1
+    dsn = os.environ.get("VALIDATION_CACHE_DSN", "").strip()
+    if not dsn:
+        print("Error: VALIDATION_CACHE_DSN not set, so no batch to mark", file=sys.stderr)
+        return 1
+    return 0 if asyncio.run(_transition_batch(dsn, batch_slug)) else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Stage a trained usaddress model, or mark its batch deployed"
     )
+    parser.add_argument("--model", required=True, help="Path to the trained .crfsuite model")
     parser.add_argument(
-        "--batch",
-        help="Slug of the training batch to transition to 'deployed' on success",
+        "--mark-deployed",
+        action="store_true",
+        help="After the staged model is merged and deployed: mark --batch deployed",
     )
-    args = parser.parse_args()
+    parser.add_argument("--batch", help="Slug of the training batch to mark, with --mark-deployed")
+    args = parser.parse_args(argv)
+    if bool(args.batch) != args.mark_deployed:
+        parser.error("--mark-deployed and --batch go together, after the model is deployed")
 
     model_path = Path(args.model)
     if not model_path.exists():
         print(f"Error: model file not found: {model_path}", file=sys.stderr)
-        sys.exit(1)
-
-    # Validate the model loads correctly
-    if not _validate_model(model_path):
-        sys.exit(1)
-
-    # Copy to deployment path
-    DEPLOY_DIR.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(model_path, DEPLOY_PATH)
-    print(f"Deployed model to {DEPLOY_PATH}")
-
-    # Update manifest
-    _update_manifest_deployed(model_path.name)
-
-    # Show next steps
-    print("\n--- Next steps ---")
-    print(f"1. Ensure CUSTOM_MODEL_PATH={DEPLOY_PATH} in /etc/address-validator/.env")
-
-    if args.restart:
-        print("\nRestarting address-validator service...")
-        result = subprocess.run(
-            ["sudo", "systemctl", "restart", "address-validator"],  # noqa: S607
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            print(f"Error restarting service: {result.stderr}", file=sys.stderr)
-            sys.exit(1)
-        print("Service restarted.")
-
-        if args.smoke_test:
-            time.sleep(2)
-            print("\nRunning smoke test...")
-            try:
-                with urllib.request.urlopen(args.health_url, timeout=5) as resp:  # noqa: S310
-                    body = json.loads(resp.read())
-                print(f"Health check: {body}")
-                if body.get("status") != "ok":
-                    print("Warning: service health is not 'ok'", file=sys.stderr)
-            except Exception as exc:
-                print(f"Smoke test failed: {exc}", file=sys.stderr)
-                sys.exit(1)
-    else:
-        print("2. Run: sudo systemctl restart address-validator")
-        print("3. Verify: journalctl -u address-validator -n 20")
-        print(f"   Look for: 'loaded custom usaddress model: {DEPLOY_PATH}'")
-
-    # Advance batch lifecycle in DB if requested
-    if args.batch:
-        dsn = os.environ.get("VALIDATION_CACHE_DSN", "").strip()
-        if not dsn:
-            print("Warning: VALIDATION_CACHE_DSN not set — skipping batch lifecycle update")
-        else:
-            asyncio.run(_transition_batch(dsn, args.batch))
+        return 1
+    return _mark(model_path, args.batch) if args.mark_deployed else _stage(model_path)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

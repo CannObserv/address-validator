@@ -22,7 +22,7 @@ improvements upstream. Issue #75.
 | 2 | LABEL | `scripts/model/label.py` | Agent-assisted labeling with model+Claude diff |
 | 3 | TRAIN | `scripts/model/train.py` | Run parserator train, write manifest |
 | 4 | TEST | `scripts/model/test_model.py` | Regression suite + before/after comparison |
-| 5 | DEPLOY | `scripts/model/deploy.py` | Copy model, validate, restart service |
+| 5 | DEPLOY | `scripts/model/deploy.py` | Stage the model; after its deploy, mark the batch |
 | 6 | OBSERVE | `scripts/model/performance.py` | Collect real-world performance metrics |
 | 7 | CONTRIBUTE | `scripts/model/contribute.py` | Fork PR + gated upstream PR |
 
@@ -240,20 +240,32 @@ data and retrain. Only proceed with patterns that reliably pass.
 
 > "Ready to deploy model `usaddr-<name>.crfsuite` to production? Proceed? [y/N]"
 
-**Deploy:**
+**Stage the model** (validates it, copies it to the committed path, sets the
+manifest's `deployed` flag; restarts nothing):
 ```bash
-uv run python scripts/model/deploy.py \
-  --model training/models/usaddr-<name>.crfsuite \
-  --restart \
-  --smoke-test \
-  --health-url http://localhost:8000/api/v1/health \
-  --batch <slug>
+uv run python scripts/model/deploy.py --model training/models/usaddr-<name>.crfsuite
 ```
 
-**Set env var** (if not already set):
+**Commit it, then merge and deploy the merge** (`docs/DEPLOYMENT.md`). The
+service loads the model its own build carries, so a restart alone never deploys
+a new one:
 ```bash
-echo 'CUSTOM_MODEL_PATH=/path/to/src/address_validator/custom_model/usaddr-custom.crfsuite' \
-  | sudo tee -a /etc/address-validator/env
+git add -f src/address_validator/custom_model/usaddr-custom.crfsuite \
+  training/batches/<batch>/
+git commit -m "#<issue> [feat]: deploy custom usaddress model for <pattern-name>"
+```
+
+`CUSTOM_MODEL_PATH` in `/etc/address-validator/.env` already names that path. If
+it doesn't, the owner edits it: never print the file.
+
+**Mark the batch,** once the deploy is live. It refuses while the service has
+another model:
+```bash
+RECIPE=skills-vendor/gregoryfoster-skills/skills/shipping-work/scripts/pre-ship.sh
+eval "$(sed -n 's/^#   //; /^load_env() [{]/,/^[}]/p' "$RECIPE")"   # parse, never source (#388)
+load_env /etc/address-validator/.env
+uv run python scripts/model/deploy.py --model training/models/usaddr-<name>.crfsuite \
+  --mark-deployed --batch <slug>
 ```
 
 **Cache invalidation side effect (#145):** the deployed model's fingerprint
@@ -264,13 +276,6 @@ USPS/Google quota spike immediately after deploy, self-healing as hot inputs
 re-validate. This is intentional: the new model changes parse output, so cached
 results from the old model are suspect. No manual `PIPELINE_CODE_VERSION` bump is
 needed for model deploys.
-
-**Commit the deployed model:**
-```bash
-git add -f src/address_validator/custom_model/usaddr-custom.crfsuite \
-  training/batches/<batch>/
-git commit -m "#<issue> feat: deploy custom usaddress model for <pattern-name>"
-```
 
 ---
 
@@ -362,12 +367,13 @@ status in the database on successful completion:
 |---|---|---|---|
 | `identify.py export --create-batch` | export success | `planned` (new batch) | — (assign activates it) |
 | `train.py --batch <slug>` | training success | — | `training` |
-| `deploy.py --batch <slug>` | deploy success | → `deployed` | `deployed` |
+| `deploy.py --mark-deployed --batch <slug>` | the service has the model | → `deployed` | `deployed` |
 | `performance.py report --batch <slug>` | report written | → `observing` | `observing` |
 | `contribute.py --stage upstream --batch <slug>` | PR opened | → `closed` | `contributed` |
 
 All transitions are graceful: if `--batch` is omitted or `VALIDATION_CACHE_DSN`
-is not set, the scripts run exactly as before with no DB interaction.
+is not set, the scripts run exactly as before with no DB interaction. The one
+exception is `deploy.py --mark-deployed`, which only marks, so it fails instead.
 `InvalidTransitionError` (e.g. re-deploying an already-deployed batch) prints a
 warning and continues rather than crashing.
 
