@@ -246,8 +246,12 @@ def test_the_postgres_log_names_the_lock_a_stuck_test_waits_on(ci: dict) -> None
     """Postgres 16 leaves log_lock_waits off, and its log then says nothing of
     the lock (gregoryfoster/skills#919). Set before any step connects."""
     steps = ci["jobs"]["test"]["steps"]
+    runs = [step.get("run", "") for step in steps]
+    setters = [i for i, run in enumerate(runs) if "log_lock_waits" in run]
+    assert len(setters) == 1, f"expected one step to set log_lock_waits, found {len(setters)}"
     start = [step.get("id") for step in steps].index("postgres")
-    words = shlex.split(steps[start + 1]["run"])
+    assert start < setters[0] < runs.index("uv run alembic upgrade head")
+    words = shlex.split(runs[setters[0]])
     assert words[:4] == ["docker", "exec", "postgres", "psql"]
     options = list(pairwise(words))
     assert ("-U", urlsplit(TEST_CACHE_DSN).username) in options
