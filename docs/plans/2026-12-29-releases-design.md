@@ -160,7 +160,7 @@ In the host's session, with the owner. The exact commands go on #485 first.
 
 **When:** after the coordinator confirms that the 2026-12-30 03:00 UTC `audit-archive` run passed. Between 15:15 and 02:30 UTC, to stay clear of the quiet ranges. Finished before Tuesday 2027-01-05 12:00 UTC, when the patch run reads the knob from `main`.
 
-1. **Record** health, the model fingerprint, the enabled units and the timers. Copy the installed units aside. Run the backup.
+1. **Record** health, the model fingerprint, the enabled units and the timers. Copy the installed units aside, the two patching units included. Run the backup.
 2. **`.env` line 29** to the relative path, with an editor. Restart, and check that the fingerprint is unchanged. This works from the checkout too, so it needs no undoing.
 3. **Merge PR 3** by hand. Wait for CI on `main`, then pull and `uv sync` in the main checkout.
 4. **Create `/srv/address-validator`,** `root:root` 0755.
@@ -189,8 +189,11 @@ In place of switching the main checkout's branch:
 | Steps 1–4 | Nothing has switched |
 | Step 5, exit 1 | The core has put the old units back and checked them |
 | Step 5, exit 4 | The API is down. Reinstall the copies from step 1, reload systemd, restart |
-| Steps 6–8 | Nothing is put back automatically. Disable the new timers, reinstall the copies, enable the old timers, reload, restart |
+| Steps 6–10 | Nothing is put back automatically. Disable the new timers, reinstall the copies, enable the old timers, reload, restart |
+| Steps 11–12 | The same, and reinstall the two patching units from their copies |
 | After step 13 | Roll back to an earlier release |
+
+**Giving up after step 3** also means reverting PR 3 on `main`, then pulling, before Tuesday 2027-01-05 12:00 UTC. Otherwise that day's patch run reads a knob naming paths that don't exist.
 
 ## Follow-ups to file
 
