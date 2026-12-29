@@ -122,7 +122,7 @@ Admin JS (vitest, ESLint, Prettier): `npm run test:js`, `npm run lint:js`, `npm 
 
 Coverage floor: **80%** line + branch. Baseline ~96% — don't regress. Pre-commit hooks must pass before any commit.
 
-CI (#470): `gate` (pre-commit + vitest) always; `test` (Postgres, full suite) skips on `gate/local`-attested heads → [merge mode](docs/DEPLOYMENT.md#merge-mode-pr-426).
+CI (#470): `gate` (pre-commit, vitest, a11y) always; `test` (Postgres, full suite) skips on `gate/local`-attested heads → [merge mode](docs/DEPLOYMENT.md#merge-mode-pr-426).
 
 **NEVER** source `/etc/address-validator/.env` before running tests. It points `VALIDATION_CACHE_DSN` at the production database; the audit middleware writes real rows on every `TestClient` request. `tests/conftest.py` sets it via `os.environ.setdefault`, so `uv run pytest` needs no shell prep. Standalone scripts: `.env.test`.
 

@@ -95,9 +95,10 @@ core/tls.py         trusted() — the certifi-only SSLContext every httpx2 clien
 templates/admin/    Jinja2 templates (base, dashboard, audit, endpoints, providers); _thead.html + _rows.html shared partials; _results.html (table + _pagination.html) is each filter form's HTMX swap target; *_response.html + _announce.html are for swap responses only (#509); error.html is every failed admin request, via routers/admin/error_pages.py
 static/admin/css/   Tailwind CSS (input.css + built tailwind.css)
 static/admin/js/    ES modules — theme.js (dark mode), nav.js (hamburger), status.js (failed HTMX requests → status line)
-tests/a11y/         admin accessibility guards: `lint` (templates) and `render` (every page), copied from the ensuring-accessibility skill; only conftest.py and test_other_states.py are ours (#500)
+static/admin/vendor/  htmx, as published, with its version in the file name (#521); package.json pins it, npm run vendor:htmx puts it here (#530)
+tests/a11y/         admin accessibility guards: `lint` (templates), `render` (every page) and `announce` (every swap, in jsdom; CI's gate job only), copied from the ensuring-accessibility skill; only conftest.py, test_announce_*.py and test_other_states.py are ours (#500, #521)
 tests/js/           Vitest + jsdom tests for admin JS (npm run test:js)
-package.json        Node dev-only deps (vitest, jsdom); type: "module"
+package.json        dependencies: htmx, which the admin pages load (#530); devDependencies: dev-only (vitest, and jsdom, which tests/a11y/ uses too); type: "module"
 vitest.config.js    Vitest config — jsdom environment, tests/js/ scope
 static/admin/images/ Cannabis Observer brand SVGs
 

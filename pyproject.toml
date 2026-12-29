@@ -115,6 +115,8 @@ ignore = [
 # blocks, so their docstrings keep upstream's line length (#361).
 "tests/ci/test_dependabot.py" = ["E501"]
 "tests/ci/test_dependency_imports.py" = ["E501"]
+# Copied unedited from the ensuring-accessibility skill (#521).
+"tests/a11y/test_a11y_announce.py" = ["PLR0911"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]

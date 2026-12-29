@@ -55,16 +55,18 @@ updates:
       - dependency-name: "notifier-client"
 
   - package-ecosystem: "npm"
-    directory: "/" # package.json: the admin JS toolchain, dev-only
+    directory: "/" # package.json: the admin JS toolchain, and htmx
     schedule:
       interval: "weekly"
-    # Above 6 devDependencies (each could be a major) + 1 group.
+    # Above 7 packages (each could be a major) + 1 group.
     open-pull-requests-limit: 10
     commit-message:
       prefix: "[chore]"
     groups:
-      # Majors (eslint, vitest, jsdom…) stay individual PRs.
+      # Majors (eslint, vitest, jsdom…) stay individual PRs. So does every htmx
+      # bump: it reaches production and has steps of its own (#530).
       js-tooling:
+        dependency-type: "development"
         update-types: ["minor", "patch"]
 
   - package-ecosystem: "pre-commit"

@@ -20,6 +20,14 @@ export default [
         },
     },
     {
+        files: ['scripts/*.mjs'],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            globals: { ...globals.node },
+        },
+    },
+    {
         ignores: ['node_modules/', 'skills-vendor/', 'skills/', '.venv/', 'dist/'],
     },
 ];

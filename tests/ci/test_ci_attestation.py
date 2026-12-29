@@ -242,11 +242,34 @@ def test_postgres_starts_from_a_step_before_anything_needs_it(ci: dict) -> None:
     }
 
 
-def test_a_failed_run_prints_the_postgres_log_last(ci: dict) -> None:
-    """`services:` printed it when the job ended; a step has to ask."""
+def test_the_postgres_log_names_the_lock_a_stuck_test_waits_on(ci: dict) -> None:
+    """Postgres 16 leaves log_lock_waits off, and its log then says nothing of
+    the lock (gregoryfoster/skills#919). Set before any step connects."""
+    steps = ci["jobs"]["test"]["steps"]
+    runs = [step.get("run", "") for step in steps]
+    setters = [i for i, run in enumerate(runs) if "log_lock_waits" in run]
+    assert len(setters) == 1, f"expected one step to set log_lock_waits, found {len(setters)}"
+    start = [step.get("id") for step in steps].index("postgres")
+    assert start < setters[0] < runs.index("uv run alembic upgrade head")
+    words = shlex.split(runs[setters[0]])
+    assert words[:4] == ["docker", "exec", "postgres", "psql"]
+    options = list(pairwise(words))
+    assert ("-U", urlsplit(TEST_CACHE_DSN).username) in options
+    assert ("-v", "ON_ERROR_STOP=1") in options, "psql exits 0 on a refused -c without it"
+    # Each its own -c: ALTER SYSTEM can't run in the transaction one -c makes.
+    assert [value for option, value in options if option == "-c"] == [
+        "ALTER SYSTEM SET log_lock_waits = on",
+        "SELECT pg_reload_conf()",
+    ]
+
+
+def test_a_run_that_did_not_pass_prints_the_postgres_log_last(ci: dict) -> None:
+    """`services:` printed it when the job ended; a step has to ask. Not
+    failure(): a job that reaches timeout-minutes is cancelled, and failure()
+    is false there (#528)."""
     last = ci["jobs"]["test"]["steps"][-1]
     assert last["run"] == "docker logs postgres"
-    assert _if(last).strip() == "failure() && steps.postgres.outcome == 'success'"
+    assert _if(last).strip() == "!success() && steps.postgres.outcome == 'success'"
 
 
 def test_triggers_and_concurrency(ci: dict) -> None:
