@@ -118,6 +118,11 @@ def test_handler_logs_tagged_crit_line_first() -> None:
     assert "%i" in first
 
 
+def test_handler_logs_with_no_release_linked() -> None:
+    """A broken ``live`` stops every unit with 200/CHDIR: the handler must still run."""
+    assert "WorkingDirectory=-/srv/address-validator/live" in _section(HANDLER, "Service")
+
+
 def test_handler_notifier_dispatch_is_fail_open() -> None:
     """#232: the dispatch is a second ExecStart= whose failure systemd ignores (`-`)."""
     exec_start = _exec_starts()

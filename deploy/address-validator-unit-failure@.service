@@ -12,7 +12,9 @@ Description=Report failure of %i to the journal and notifier
 [Service]
 Type=oneshot
 User=exedev
-WorkingDirectory=/srv/address-validator/live
+# `-`: with live missing or broken, every unit fails to start; the line below
+# must still be logged.
+WorkingDirectory=-/srv/address-validator/live
 # The release is root's and read-only, its bytecode already compiled.
 Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=-/etc/address-validator/.env
