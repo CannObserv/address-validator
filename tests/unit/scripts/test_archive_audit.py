@@ -278,7 +278,7 @@ async def test_export_day_parquet_contract(db: AsyncEngine, tmp_path: Path) -> N
     upgrade (#321).
     """
     day = _utc_midnight_days_ago(100)
-    await _seed_day(db, [day], provider=[None], cache=[None])
+    await _seed_day(db, [day], provider=[None], cache=[True])
 
     dest = tmp_path / "day.parquet"
     await export_day(db, day, day + timedelta(days=1), dest, hasher=HASHER)
@@ -294,6 +294,10 @@ async def test_export_day_parquet_contract(db: AsyncEngine, tmp_path: Path) -> N
     assert logical["isAdjustedToUTC"] is True
     assert logical["timeUnit"] == "microseconds"
     assert md.row_group(0).column(0).compression == "SNAPPY"
+    # V1 data pages, as in every archived blob: pyarrow 27 defaults to V2, which
+    # stores booleans as RLE (#526). The footer names no page version.
+    cache_hit = md.row_group(0).column(ARCHIVE_SCHEMA.get_field_index("cache_hit"))
+    assert "PLAIN" in cache_hit.encodings
 
 
 def test_archive_schema_omits_address_data() -> None:

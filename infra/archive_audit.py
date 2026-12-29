@@ -129,9 +129,11 @@ def _archive_writer(dest: Path) -> pq.ParquetWriter:
     """The one Parquet writer for archive files; settings are the #321 contract.
 
     Shared with ``rehash_archive_ips.py`` so a rewritten file and a nightly
-    file can't drift apart.
+    file can't drift apart. ``data_page_version`` is explicit because pyarrow 27
+    changed its default to "2.0" (#526): the archive stays in one format until
+    someone changes it on purpose.
     """
-    return pq.ParquetWriter(dest, ARCHIVE_SCHEMA, compression="snappy")
+    return pq.ParquetWriter(dest, ARCHIVE_SCHEMA, compression="snappy", data_page_version="1.0")
 
 
 def _hash_row(row: dict, hasher: IpHasher) -> dict:
