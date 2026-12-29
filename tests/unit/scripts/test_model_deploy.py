@@ -186,3 +186,31 @@ class TestTransition:
         assert tuple(row) == ("deployed", "deployed")
         assert await deploy._transition_batch(TEST_CACHE_DSN, "b485") is True  # again: no change
         assert await deploy._transition_batch(TEST_CACHE_DSN, "no-such-batch") is False
+
+    @pytest.mark.parametrize(
+        ("path", "step"), [((), None), (("active", "deployed", "observing"), "observing")]
+    )
+    async def test_a_batch_that_cannot_move_is_an_error_and_left_alone(
+        self, db, path: tuple[str, ...], step: str | None
+    ) -> None:
+        from sqlalchemy import text  # noqa: PLC0415
+
+        from address_validator.services.training_batches import (  # noqa: PLC0415
+            advance_step,
+            create_batch,
+            transition_status,
+        )
+        from tests.conftest import TEST_CACHE_DSN  # noqa: PLC0415
+
+        batch_id = await create_batch(db, slug="b485", description="d")
+        for target in path:
+            await transition_status(db, batch_id=batch_id, target=target)
+        if step:
+            await advance_step(db, batch_id=batch_id, step=step)
+
+        assert await deploy._transition_batch(TEST_CACHE_DSN, "b485") is False
+        async with db.connect() as conn:
+            row = (
+                await conn.execute(text("SELECT status, current_step FROM training_batches"))
+            ).one()
+        assert tuple(row) == ((path or ("planned",))[-1], step)

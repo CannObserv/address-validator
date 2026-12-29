@@ -112,9 +112,11 @@ def _service_has(model_path: Path) -> bool:
 
 
 async def _transition_batch(dsn: str, batch_slug: str) -> bool:
-    """Move the batch to deployed and advance its step. False when it couldn't."""
+    """Move the batch to deployed, status and step. False, with the row untouched, if it can't."""
+    import sqlalchemy as sa  # noqa: PLC0415
     from sqlalchemy.ext.asyncio import create_async_engine  # noqa: PLC0415
 
+    from address_validator.db.tables import training_batches  # noqa: PLC0415
     from address_validator.services.training_batches import (  # noqa: PLC0415
         InvalidTransitionError,
         advance_step,
@@ -128,11 +130,18 @@ async def _transition_batch(dsn: str, batch_slug: str) -> bool:
         if batch_id is None:
             print(f"Error: batch slug '{batch_slug}' not found in DB", file=sys.stderr)
             return False
+        current = sa.select(training_batches.c.status).where(training_batches.c.id == batch_id)
+        async with engine.connect() as conn:
+            status = (await conn.execute(current)).scalar_one()
+        if status == "deployed":
+            print(f"Batch '{batch_slug}' is already deployed")
+            return True
         try:
             await transition_status(engine, batch_id=batch_id, target="deployed")
-            print(f"Batch '{batch_slug}': status → deployed")
         except InvalidTransitionError as exc:
-            print(f"Warning: could not transition batch status: {exc}")
+            print(f"Error: batch '{batch_slug}' not marked: {exc}", file=sys.stderr)
+            return False
+        print(f"Batch '{batch_slug}': status → deployed")
         await advance_step(engine, batch_id=batch_id, step="deployed")
         print(f"Batch '{batch_slug}': step → deployed")
         return True

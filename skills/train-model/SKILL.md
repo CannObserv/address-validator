@@ -373,9 +373,10 @@ status in the database on successful completion:
 
 All transitions are graceful: if `--batch` is omitted or `VALIDATION_CACHE_DSN`
 is not set, the scripts run exactly as before with no DB interaction. The one
-exception is `deploy.py --mark-deployed`, which only marks, so it fails instead.
-`InvalidTransitionError` (e.g. re-deploying an already-deployed batch) prints a
-warning and continues rather than crashing.
+exception is `deploy.py --mark-deployed`, which only marks, so it fails instead,
+and on an illegal transition too (a batch still `planned`: activate it first).
+In the other scripts `InvalidTransitionError` prints a warning and continues
+rather than crashing.
 
 ---
 
