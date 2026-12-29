@@ -18,6 +18,7 @@ from urllib.parse import urlparse, urlunparse
 from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from address_validator.db.schema_state import SchemaState, compare
 from alembic import command
 
 logger = logging.getLogger(__name__)
@@ -30,8 +31,10 @@ async def init_engine() -> None:
     """Create the shared async engine and run Alembic migrations.
 
     Must be called exactly once during application startup (from the FastAPI
-    lifespan hook) before any request handling begins.  Raises ``RuntimeError``
-    if ``VALIDATION_CACHE_DSN`` is not set or the database is unreachable.
+    lifespan hook) before any request handling begins.  Raises when the
+    database is unreachable or its schema revision can't be placed.  One that is
+    ahead of this code is left as it is: the build before a migration has to
+    start after it, or a deploy could neither switch back nor roll back (#485).
     """
     global _engine  # noqa: PLW0603
     if _engine is not None:
@@ -46,7 +49,15 @@ async def init_engine() -> None:
     # lookup or audit write that fails open. Costs ~0.3 ms per checkout (#536).
     _engine = create_async_engine(dsn, pool_size=5, max_overflow=10, pool_pre_ping=True)
     try:
-        await _run_migrations(dsn)
+        schema = await compare(_engine)
+        if schema.state is SchemaState.AHEAD:
+            logger.warning(
+                "engine: database schema %s is ahead of this build's %s; not migrating",
+                schema.database,
+                schema.head,
+            )
+        else:
+            await _run_migrations(dsn)
     except Exception:
         await _engine.dispose()
         _engine = None
