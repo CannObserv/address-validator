@@ -65,7 +65,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2.16.2,<3" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "notifier-client", git = "https://github.com/CannObserv/notifier.git?subdirectory=clients%2Fpython&tag=v0.4.0" },
-    { name = "pyarrow", specifier = ">=26.0,<28" },
+    { name = "pyarrow", specifier = ">=27.0,<28" },
     { name = "pycountry", specifier = ">=26.2.16,<27" },
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "pydantic-settings", specifier = ">=2.16,<3" },
