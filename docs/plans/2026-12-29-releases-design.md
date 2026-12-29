@@ -1,7 +1,7 @@
 ---
 title: address-validator runs releases, not its checkout
 date: 2026-12-29
-status: draft, waiting for the owner's approval
+status: approved by the owner 2026-12-29 (#485), with decision 5 changed
 ---
 
 # address-validator on releases
@@ -25,7 +25,7 @@ Approving this note approves the design only. The `.env` edit, the cutover and e
 | 2 | Where do units live? | `deploy/`, with the host configs. Scripts stay in `infra/` |
 | 3 | Unit names | Prefix the five the core would skip ([table](#units)) |
 | 4 | Health contract | `/api/v2/health` gains `revision`, on an open route. Anyone could then see which commit is running. The repo is public, so they could read that commit too |
-| 5 | GitHub access | Tokens for both the deploy gate and the drift check. **You create one read-only token for the drift check** |
+| 5 | GitHub access | Tokens for both the deploy gate and the drift check. The drift check reuses the existing `GH_TOKEN` (owner, 2026-12-29) |
 | 6 | The two root patching units | Run them from the release. A skills bump alone does not count as a merge waiting to be deployed |
 | 7 | Start limits | Keep 10 starts in 600 s |
 | 8 | Backup sandbox | Drop `ProtectControlGroups=`, which the skill's unit test refuses |
@@ -35,7 +35,7 @@ Approving this note approves the design only. The `.env` edit, the cutover and e
 
 ### Why, where it isn't obvious
 
-**1. Migrations.** `init_engine()` upgrades the database at every start. On a database one revision ahead, Alembic raises `Can't locate revision identified by …` [measured], and the app doesn't start [traced]. So after any release that migrates, both the automatic switch-back and a rollback would leave port 8000 down.
+**1. Migrations.** `init_engine()` upgrades the database at every start. On a database one revision ahead, Alembic raises `Can't locate revision identified by …`, and the app doesn't start [measured, in PR 2's test]. So after any release that migrates, both the automatic switch-back and a rollback would leave port 8000 down.
 - "Ahead" means the database's revision is a higher number than the code's only head. This repo numbers its revisions `001`–`022`. Any other unknown revision is still an error, because it means the wrong database.
 - **Expand-only:** a migration may add; it may not drop, rename or narrow anything the previous release still uses. Removal is a second migration, in a later release. The rule goes in `docs/SENSITIVE-AREAS.md`.
 - A oneshot unit, not a hook that reads the DSN: systemd then parses `/etc/address-validator/.env` exactly as it does for the app, and the deploy script never holds the DSN.
@@ -44,7 +44,7 @@ Approving this note approves the design only. The `.env` edit, the cutover and e
 
 **5. Tokens.** GitHub allows 60 anonymous requests an hour per outbound address. The cohort's hosts share one address (`hook-contract.md`, "Asking GitHub"), so other machines can spend it. At 20:34 UTC all 60 were used [measured]. A deploy would have been refused, and an hourly drift check would have reported nothing until its monitor paged.
 - **Deploy:** `CI_AUTH=token` reads `DEPLOY_GITHUB_TOKEN`, else `GH_TOKEN`, from the deploying shell, and refuses without one. No login shell here sets either [measured], so export `GH_TOKEN` from the repo's `.env` first, as for `gh`. That token can also write; a read-only `DEPLOY_GITHUB_TOKEN` is the narrower choice.
-- **Drift check:** its own fine-grained token, Contents and Actions read on this repo only, at `/etc/address-validator/github-token` (`root`, 0400).
+- **Drift check:** a copy of the same `GH_TOKEN`, at `/etc/address-validator/github-token` (`root`, 0400). It reads this repo's workflow runs and jobs [measured]. The recommendation was a new read-only token; the owner chose to reuse this one. It can also write to the repo, so only the drift unit gets it, as a credential. Rotating it means updating both copies.
 
 **6. Patching units.** `patching-hosts-due` and `patching-hosts-report` run as root from a checkout that `exedev` can write. `git archive` leaves submodules empty, so `build_extra` adds the skill at the commit the release pins.
 - The knob, `.skills/patching-hosts`, counts for the drift check. `skills-vendor/` does not: it was bumped on 6 of the last 7 days [measured], and each bump would page unless deployed within 8 hours.
@@ -96,7 +96,7 @@ All move to `deploy/`, with `WorkingDirectory=/srv/address-validator/live`.
 
 - **`revision`** on `HealthResponseV2`, in the 200 and 503 answers: the contents of `REVISION`, `dev` without the file, `unknown` if it is empty. With it: `openapi.json`, the CHANGELOG and `docs/DEPLOYMENT.md`.
 - **`db/schema_state.py`** exits 0 when the database is current or ahead, 3 when it is behind or empty, and 1 otherwise, an unset `VALIDATION_CACHE_DSN` included. `init_engine()` uses the same check: when the database is ahead, it logs a WARNING and starts.
-- **`scripts/model/deploy.py`** loses `--restart` and `--smoke-test`. Today it copies the model, restarts and marks the batch deployed; after the cutover that restart would load the old model. It becomes two steps: copy and validate, then, after the merge and deploy, mark the batch. Marking refuses unless the model in the service's `WorkingDirectory` is the one named. The `train-model` skill's deploy step changes with it.
+- **`scripts/model/deploy.py`** loses `--restart` and `--smoke-test`. Before PR 2 it copied the model, restarted and marked the batch deployed; after the cutover that restart would load the old model. It becomes two steps: validate, copy and set the manifest's flag, which ships in the model's own commit; then, after the merge and deploy, mark the batch in the database. Marking refuses unless the model in the service's `WorkingDirectory` is the one named. The `train-model` skill's deploy step changes with it.
 
 PR 2 is deployed the current way, before PR 3 merges. The cutover's way back needs it: the old units must answer with `revision` `dev`.
 
@@ -204,5 +204,4 @@ In place of switching the main checkout's branch:
 ## Not verified
 
 - No deploy has run on this host, and no rewritten unit has been loaded by systemd.
-- The app failing to start on a database that is ahead is traced. PR 2 tests it.
 - No repo in the cohort has yet seen an automatic switch-back in production.
