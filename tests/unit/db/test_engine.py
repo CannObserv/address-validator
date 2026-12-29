@@ -8,7 +8,8 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 
 import address_validator.db.engine as engine_module
 from address_validator.db.engine import (
@@ -183,6 +184,37 @@ class TestCloseEngine:
     async def test_close_engine_when_none_is_noop(self) -> None:
         engine_module._engine = None
         await close_engine()  # must not raise
+
+
+class TestStalePooledConnection:
+    """#536: a Postgres restart closes every pooled connection under the app."""
+
+    async def test_replaced_when_its_backend_is_gone(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Ending the backend stands in for the restart: to the pool, both are a
+        connection the server closed."""
+        monkeypatch.setenv("VALIDATION_CACHE_DSN", TEST_CACHE_DSN)
+        await init_engine()
+        engine = get_engine()
+        backend_pid = text("SELECT pg_backend_pid()")
+
+        async with engine.connect() as conn:
+            stale_pid = (await conn.execute(backend_pid)).scalar_one()
+
+        # Not through the app's engine: its pool would hand out the target.
+        killer = create_async_engine(TEST_CACHE_DSN, poolclass=NullPool)
+        try:
+            async with killer.connect() as conn:
+                ended = await conn.execute(
+                    # The timeout makes it wait until the backend has exited.
+                    text("SELECT pg_terminate_backend(:pid, 5000)"),
+                    {"pid": stale_pid},
+                )
+                assert ended.scalar_one() is True
+        finally:
+            await killer.dispose()
+
+        async with engine.connect() as conn:
+            assert (await conn.execute(backend_pid)).scalar_one() != stale_pid
 
 
 class TestSchema:
