@@ -102,6 +102,7 @@ BRAINSTORM_PORT=3900 BRAINSTORM_TOKEN=$(openssl rand -hex 32) \
 | Skill | Trigger | Purpose |
 |---|---|---|
 | `/patching-hosts` | "patch the host", "OS updates", "security updates", "needrestart" | Probes pending OS/package updates by class against the posture `.skills/patching-hosts` declares, then a gated, held-step apply with a recovery point, a detached reboot chain and post-boot checks. The knob (weekly, Tuesdays) and the first run are [#311](https://github.com/CannObserv/address-validator/issues/311). Every step needs the owner's approval |
+| `/deploying-releases` | "deploy from releases", "release deploy", "install/update the deploy core", "deploy hooks" | Installs the cohort's release-deploy core, so units run a root-owned release under `/srv/address-validator`, not the checkout. Not adopted yet: the design is [plans/2026-12-29-releases-design.md](plans/2026-12-29-releases-design.md) (#485). No first deploy, cutover or enable without the owner's word in the host's session |
 | `/maintaining-host-disk` | "disk GC", "root disk is full", "disk headroom", "install/update the disk GC", "retire disk hygiene" | Pulls Provisioner's canonical disk GC + headroom sensor from the digest-pinned `co-image-base` release (`scripts/_pin.sh`), installs or updates it, turns it on per host (`/etc/cannobserv/disk-gc/`), and retires the host's own disk tooling only after `retire-check.sh`. Adoption here: [#326](https://github.com/CannObserv/address-validator/issues/326). Every host step needs the owner's approval; never edit the installed copy |
 
 ## Listing overrides
@@ -112,7 +113,7 @@ Every session pays for each listed skill's name + description; the body loads on
   - repo: `adopting-dependabot`, `auditing-ci-cost`, `init-socraticode`, `maintaining-host-disk`, `orchestrating-issue-backlog` — one-off adoptions or rare re-runs
   - built-in: `code-review`, `dataviz`, `fewer-permission-prompts`, `keybindings-help`, `ship-local` (`/ship`), `steward`
 - `name-only` — name listed, description dropped, Claude can still call it:
-  - repo: `coordinating-epics`, `dispatching-parallel-agents`, `enforcing-architecture` (`/reviewing-architecture` delegates to it via the Skill tool, so never `user-invocable-only`), `managing-skills`, `subagent-driven-development`, `using-mayfly-chat`, `writing-skills`
+  - repo: `coordinating-epics`, `deploying-releases`, `dispatching-parallel-agents`, `enforcing-architecture` (`/reviewing-architecture` delegates to it via the Skill tool, so never `user-invocable-only`), `managing-skills`, `subagent-driven-development`, `using-mayfly-chat`, `writing-skills`
   - built-in: `claude-api`, `run`, `simplify`, `workflow-authoring` (the Workflow tool loads it first, so it stays callable)
 - Kept fully listed on purpose: built-ins `loop`, `schedule`, `update-config` — Claude must trigger them from the user's wording.
 
