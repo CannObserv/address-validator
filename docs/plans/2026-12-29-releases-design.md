@@ -24,7 +24,7 @@ Approving this note approves the design only. The `.env` edit, the cutover and e
 | 1 | Where do migrations run? | In the deploy, before the switch, through a oneshot unit. The startup upgrade stays, for dev and tests. Both skip a database that is ahead of the code. Migrations become **expand-only** |
 | 2 | Where do units live? | `deploy/`, with the host configs. Scripts stay in `infra/` |
 | 3 | Unit names | Prefix the five the core would skip ([table](#units)) |
-| 4 | Health contract | `/api/v2/health` gains `revision`, on an open route. The repo is public, so the commit id tells nobody anything new |
+| 4 | Health contract | `/api/v2/health` gains `revision`, on an open route. Anyone could then see which commit is running. The repo is public, so they could read that commit too |
 | 5 | GitHub access | Tokens for both the deploy gate and the drift check. **You create one read-only token for the drift check** |
 | 6 | The two root patching units | Run them from the release. A skills bump alone does not count as a merge waiting to be deployed |
 | 7 | Start limits | Keep 10 starts in 600 s |
