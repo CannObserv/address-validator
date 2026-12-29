@@ -42,7 +42,7 @@ Approving this note approves the design only. The `.env` edit, the cutover and e
 
 **2. `deploy/`.** The skill's test requires everything in the units directory to be a unit or a listed host config, and `infra/` also holds scripts and Python modules. The scripts must not move: if the cutover fails, the old units start again from the checkout and name `infra/…` paths.
 
-**5. Tokens.** GitHub allows 60 anonymous requests an hour per outbound address. At 20:34 UTC all 60 were used, and nothing on this host is known to have made them [measured]. A deploy would have been refused, and an hourly drift check would have reported nothing until its monitor paged.
+**5. Tokens.** GitHub allows 60 anonymous requests an hour per outbound address. The cohort's hosts share one address (`hook-contract.md`, "Asking GitHub"), so other machines can spend it. At 20:34 UTC all 60 were used [measured]. A deploy would have been refused, and an hourly drift check would have reported nothing until its monitor paged.
 - **Deploy:** `CI_AUTH=token` reads `DEPLOY_GITHUB_TOKEN`, else `GH_TOKEN`, from the deploying shell, and refuses without one. No login shell here sets either [measured], so export `GH_TOKEN` from the repo's `.env` first, as for `gh`. That token can also write; a read-only `DEPLOY_GITHUB_TOKEN` is the narrower choice.
 - **Drift check:** its own fine-grained token, Contents and Actions read on this repo only, at `/etc/address-validator/github-token` (`root`, 0400).
 
@@ -205,5 +205,4 @@ In place of switching the main checkout's branch:
 
 - No deploy has run on this host, and no rewritten unit has been loaded by systemd.
 - The app failing to start on a database that is ahead is traced. PR 2 tests it.
-- Nobody knows who is spending this address's anonymous GitHub requests.
 - No repo in the cohort has yet seen an automatic switch-back in production.
