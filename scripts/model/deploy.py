@@ -34,6 +34,9 @@ MODEL_IN_TREE = Path("src/address_validator/custom_model/usaddr-custom.crfsuite"
 DEPLOY_PATH = PROJECT_ROOT / MODEL_IN_TREE
 BATCHES_DIR = PROJECT_ROOT / "training" / "batches"
 SERVICE = "address-validator.service"
+SHOW = [
+    f"--property={name}" for name in ("WorkingDirectory", "ActiveState", "ActiveEnterTimestamp")
+]
 
 # Ensure the src/ layout is importable when run directly
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -77,24 +80,28 @@ def _update_manifest_deployed(model_name: str) -> None:
     print(f"Warning: no manifest found for model '{model_name}'")
 
 
-def _service_directory() -> Path | None:
-    """Where the service runs, its link followed to the release; None without the unit."""
+def _service() -> tuple[Path, float] | None:
+    """Where the service runs, its link followed, and when it started; None if it isn't running."""
     result = subprocess.run(  # noqa: S603
-        ["systemctl", "show", SERVICE, "--property=WorkingDirectory", "--value"],  # noqa: S607
+        ["systemctl", "show", SERVICE, "--timestamp=unix", *SHOW],  # noqa: S607
         capture_output=True,
         text=True,
         check=False,
     )
-    directory = result.stdout.strip()
-    return Path(directory).resolve() if result.returncode == 0 and directory else None
+    shown = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    directory = shown.get("WorkingDirectory")
+    if shown.get("ActiveState") != "active" or not directory:
+        return None
+    return Path(directory).resolve(), float(shown["ActiveEnterTimestamp"].removeprefix("@"))
 
 
 def _service_has(model_path: Path) -> bool:
-    """Whether the model in the service's own tree is *model_path*. Says why not."""
-    directory = _service_directory()
-    if directory is None:
-        print(f"Error: cannot tell where {SERVICE} runs", file=sys.stderr)
+    """Whether the service runs *model_path*, from its own tree. Says why not."""
+    service = _service()
+    if service is None:
+        print(f"Error: {SERVICE} isn't running", file=sys.stderr)
         return False
+    directory, started = service
     served = directory / MODEL_IN_TREE
     if not served.is_file():
         print(f"Error: {SERVICE} runs {directory}, which has no custom model", file=sys.stderr)
@@ -106,6 +113,10 @@ def _service_has(model_path: Path) -> bool:
             "Merge and deploy the staged model first.",
             file=sys.stderr,
         )
+        return False
+    # A checkout's files can change under the process; a release's date from its commit.
+    if served.stat().st_mtime > started:
+        print(f"Error: {SERVICE} started before {served} was written", file=sys.stderr)
         return False
     print(f"{SERVICE} runs {directory}, with model {have}")
     return True

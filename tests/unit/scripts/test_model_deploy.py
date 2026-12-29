@@ -6,8 +6,10 @@ mark the batch deployed all the same.
 """
 
 import json
+import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -40,7 +42,7 @@ def service(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = root / deploy.MODEL_IN_TREE
     path.parent.mkdir(parents=True)
     path.write_bytes(b"the old model")
-    monkeypatch.setattr(deploy, "_service_directory", lambda: root)
+    monkeypatch.setattr(deploy, "_service", lambda: (root, time.time() + 60))
     return root
 
 
@@ -118,6 +120,23 @@ class TestMark:
         assert deploy.main(["--model", str(model), *self.ARGS]) == 1
         assert marked == []
 
+    def test_refuses_until_the_service_restarts_on_it(
+        self, model: Path, service: Path, marked: list, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A pull puts the model in the checkout; the process still has the old one."""
+        shutil.copy2(model, service / deploy.MODEL_IN_TREE)
+        monkeypatch.setattr(deploy, "_service", lambda: (service, time.time() - 3600))
+        os.utime(service / deploy.MODEL_IN_TREE)
+        assert deploy.main(["--model", str(model), *self.ARGS]) == 1
+        assert marked == []
+
+    def test_refuses_when_the_service_is_down(
+        self, model: Path, marked: list, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(deploy, "_service", lambda: None)
+        assert deploy.main(["--model", str(model), *self.ARGS]) == 1
+        assert marked == []
+
     def test_refuses_without_a_dsn(
         self, model: Path, service: Path, marked: list, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -143,7 +162,7 @@ class TestMark:
         assert exit_.value.code == 2
 
 
-class TestServiceDirectory:
+class TestService:
     def _systemctl(self, monkeypatch: pytest.MonkeyPatch, stdout: str) -> None:
         monkeypatch.setattr(
             subprocess,
@@ -157,12 +176,19 @@ class TestServiceDirectory:
         release = tmp_path / "releases" / "0123456789ab"
         release.mkdir(parents=True)
         (tmp_path / "live").symlink_to(release)
-        self._systemctl(monkeypatch, f"{tmp_path / 'live'}\n")
-        assert deploy._service_directory() == release
+        self._systemctl(
+            monkeypatch,
+            f"WorkingDirectory={tmp_path / 'live'}\nActiveState=active\n"
+            "ActiveEnterTimestamp=@1798567059\n",
+        )
+        assert deploy._service() == (release, 1798567059.0)
 
-    def test_none_without_the_unit(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        self._systemctl(monkeypatch, "\n")
-        assert deploy._service_directory() is None
+    @pytest.mark.parametrize("state", ["inactive", "failed", "activating"])
+    def test_none_when_it_is_not_running(self, state: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._systemctl(
+            monkeypatch, f"WorkingDirectory=\nActiveState={state}\nActiveEnterTimestamp=\n"
+        )
+        assert deploy._service() is None
 
 
 class TestTransition:
