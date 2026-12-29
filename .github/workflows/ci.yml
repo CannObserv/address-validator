@@ -147,6 +147,12 @@ jobs:
           --env POSTGRES_USER=address_validator --env POSTGRES_PASSWORD=address_validator_dev
           --env POSTGRES_DB=address_validator_test
           --health-cmd "pg_isready -h 127.0.0.1 -U address_validator -d address_validator_test"
+      # Off by default: without it the log below never names the lock a stuck
+      # test waits on (gregoryfoster/skills#919).
+      - name: log lock waits
+        run: >-
+          docker exec postgres psql -U address_validator -d postgres -v ON_ERROR_STOP=1
+          -c "ALTER SYSTEM SET log_lock_waits = on" -c "SELECT pg_reload_conf()"
       # Migration replay from empty; the drift fixture would also run it.
       # alembic.ini's URL is a placeholder: env.py reads the DSN (conftest's).
       - run: uv run alembic upgrade head
@@ -160,7 +166,9 @@ jobs:
       # -rs: the skip reasons, so a host-only test is never read as covered.
       - run: uv run pytest -rs
       # `services:` printed the server's log when the job ended; a step doesn't.
-      # If the start itself failed, the script has already printed it.
+      # If the start itself failed, the script has already printed it. Not
+      # failure(): a job that reaches timeout-minutes is cancelled, and
+      # failure() is false there (#528). A run cancelled by hand prints it too.
       - name: Postgres's log
-        if: ${{ failure() && steps.postgres.outcome == 'success' }}
+        if: ${{ !success() && steps.postgres.outcome == 'success' }}
         run: docker logs postgres
