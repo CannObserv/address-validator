@@ -38,6 +38,16 @@ def test_no_unit_loads_the_repo_env() -> None:
             assert path == "/etc/address-validator/.env", unit.name
 
 
+def test_only_the_drift_check_loads_the_github_token() -> None:
+    """It is a copy of ``GH_TOKEN``, which can write to this repo (#485)."""
+    holders = [
+        p.name
+        for p in sorted(DEPLOY.rglob("*"))
+        if p.is_file() and b"/etc/address-validator/github-token" in p.read_bytes()
+    ]
+    assert holders == ["address-validator-drift.service"]
+
+
 def test_no_current_doc_or_script_sources_an_env_file() -> None:
     hits = [
         f"{p.relative_to(REPO)}: {m.group(0).strip()}"
