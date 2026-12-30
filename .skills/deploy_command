@@ -1,0 +1,8 @@
+# How a ship deploys: this repo's release deploy (#485, gregoryfoster/skills#345).
+# Read from the primary checkout by shipping-work's run-deploy-command.sh, which
+# adds the pushed SHA and runs it there, on main only. Offered, never run without
+# the owner's yes: it restarts the API (docs/DEPLOYMENT.md, Deploying).
+# setsid -w: a tool timeout can't stop a deploy halfway, and the exit code is
+# still the deploy's. Absent: a ship offers a migration and a restart, which would
+# only restart the old release. Pinned by tests/unit/test_deploy_command_knob.py.
+setsid -w scripts/deploy.sh
