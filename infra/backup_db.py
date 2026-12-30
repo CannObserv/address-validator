@@ -37,7 +37,7 @@ any ``DETAIL``/``CONTEXT`` line dropped (the journal persists, #241).
 Restore is ``restore_db.py``; ``docs/RECOVERY.md`` is the runbook around both.
 
 Usage (the unit's; by hand only through ``systemctl start``):
-    /home/exedev/address-validator/.venv/bin/python infra/backup_db.py
+    .venv/bin/python infra/backup_db.py    # from the live release
 
 Env vars:
     BACKUP_BUCKET                    GCS bucket (required; no default)

@@ -139,22 +139,6 @@ def test_a_service_that_dies_on_the_new_build_switches_back(harness):
     assert _live(harness) == before
 
 
-def test_a_first_deploy_that_fails_puts_the_checkouts_units_back(harness):
-    """The cutover, and its way back: the units run the checkout, and the first
-    build dies. The old units answer ``dev``, from a checkout with no REVISION
-    (``core/revision.py``). Delete it once the cutover is done."""
-    old = {}
-    for path in harness.unit_dir.iterdir():
-        text = path.read_text().replace(f"{harness.root}/live", str(harness.checkout))
-        path.write_text(text)
-        old[path.name] = text
-    result = harness.deploy(FAKE_DIES_ON=harness.build(harness.main[-1]))
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert _live(harness) is None
-    assert {p.name: p.read_text() for p in harness.unit_dir.iterdir()} == old
-    assert harness.active(API)
-
-
 # --- pre_switch_check ----------------------------------------------------------
 
 

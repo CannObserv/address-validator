@@ -1,6 +1,6 @@
 # The clean-runner gate (#470). Main is PR-only (ruleset 27848845); `gate`,
 # `attest` and `test` are meant as its required checks. CI is a gate, never a
-# deploy: the VM deploys by pulling main.
+# deploy: scripts/deploy.sh is, run on the VM, and it needs these jobs green.
 #
 # The local-gate attestation (shipping-work's references/attestation.md, as
 # CannObserv/index): a commit shipped through push.sh carries the commit
