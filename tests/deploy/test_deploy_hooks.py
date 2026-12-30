@@ -304,7 +304,7 @@ def _post_build_check(release: Path) -> subprocess.CompletedProcess:
 @pytest.fixture
 def release(tmp_path):
     """This tree as a release: copies of what the check reads, the real venv."""
-    for name in ("src", "infra", "deploy", "alembic"):
+    for name in ("src", "infra", "scripts", "deploy", "alembic"):
         shutil.copytree(REPO / name, tmp_path / name, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(REPO / "alembic.ini", tmp_path)
     (tmp_path / ".venv").symlink_to(sys.prefix)
@@ -324,6 +324,10 @@ def _break_script(release: Path) -> None:
     (release / "infra" / "sweep_cache.py").write_text("import no_such_module\n")
 
 
+def _break_drift(release: Path) -> None:
+    (release / "scripts" / "deploy_drift.py").write_text("import no_drift_module\n")
+
+
 def _second_head(release: Path) -> None:
     (release / "alembic" / "versions" / "999_fork.py").write_text(
         'revision = "999"\ndown_revision = "021"\nbranch_labels = None\ndepends_on = None\n'
@@ -332,7 +336,8 @@ def _second_head(release: Path) -> None:
 
 def _no_scripts(release: Path) -> None:
     for unit in (release / "deploy").glob("*.service"):
-        unit.write_text(unit.read_text().replace("python infra/", "python other/"))
+        text = unit.read_text().replace("python infra/", "python other/")
+        unit.write_text(text.replace("python scripts/", "python other/"))
 
 
 @pytest.mark.parametrize(
@@ -340,10 +345,11 @@ def _no_scripts(release: Path) -> None:
     [
         (_break_model, "Error"),
         (_break_script, "no_such_module"),
+        (_break_drift, "no_drift_module"),
         (_second_head, "Alembic head"),
         (_no_scripts, "no longer reads them"),
     ],
-    ids=["model", "script", "heads", "no-scripts"],
+    ids=["model", "script", "drift", "heads", "no-scripts"],
 )
 def test_a_broken_release_fails_the_post_build_check(release, break_it, said):
     break_it(release)
