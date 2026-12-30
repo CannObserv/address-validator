@@ -29,7 +29,9 @@ MemoryMax=512M
 
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# tmpfs, not yes: asyncpg looks for ~/.postgresql, and fails on a home it may
+# not search. It connects when the home is merely empty.
+ProtectHome=tmpfs
 PrivateTmp=yes
 
 # Started by the migrate hook only: no [Install].
