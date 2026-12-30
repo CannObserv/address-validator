@@ -128,15 +128,21 @@ the skill's `references/drift.md`.
   **Rotating `GH_TOKEN` updates both.** Missing: exit 2, nothing asked.
 - **Key:** the tenant's `/etc/address-validator/status-checkin.key`, shared with
   liveness and the backup.
-- **Before the first enable:** the monitor's id in the table and deployed, the
-  token in place, then one deliberate alert:
+- **Before the first enable:** the token in place, the monitor's id in the table
+  and deployed. Then run it **without the key**, which sends nothing, until it
+  says `ok` with an empty `host`: a paused monitor still pages on an `alert`.
 
   ```bash
-  L=/srv/address-validator/live
+  L=/srv/address-validator/live; E=/etc/address-validator
   sudo systemd-run --wait --pipe -p DynamicUser=yes -p WorkingDirectory=$L \
-    -p LoadCredential=status-checkin-key:/etc/address-validator/status-checkin.key \
-    $L/.venv/bin/python scripts/deploy_drift.py --test-alert
+    -p LoadCredential=github-token:$E/github-token \
+    $L/.venv/bin/python scripts/deploy_drift.py
   ```
+
+  Next, in order: start the service once (the first `ok`), un-pause the monitor
+  within 2.5 h, send one alert, start the service again to clear it, enable the
+  timer. The alert is the command above with
+  `status-checkin-key:$E/status-checkin.key` as the credential and `--test-alert`.
 - **To keep a lag on purpose,** stop the timer **and** pause the monitor, as for
   liveness above. To resume: enable the timer, start the service once, then
   un-pause.
