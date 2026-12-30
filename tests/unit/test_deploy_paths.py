@@ -18,7 +18,8 @@ REPO = Path(__file__).resolve().parents[2]
 
 #: A path from the repo root, not the tail of a longer one (``/etc/x/deploy/y``).
 NAMED = re.compile(
-    r"(?<![\w./-])((?:alembic|deploy|docs|infra|scripts|src|tests)/[\w@.*{},/-]*[\w*}])"
+    r"(?<![\w./-])((?:alembic|deploy|docs|infra|scripts|src|tests)/"
+    r"(?:[\w@.*/-]|\{[\w,.-]+\})*(?:[\w*]|\{[\w,.-]+\}))"
 )
 ELSEWHERE = re.compile(r"\b(?:CannObserv|gregoryfoster)/[\w-]+(?:'s)? $")
 
@@ -29,6 +30,9 @@ def _named(text: str) -> list[str]:
 
 
 def _exists(path: str) -> bool:
+    """``a.{b,c}`` needs both ``a.b`` and ``a.c``; ``*`` needs one match."""
+    if braces := re.search(r"\{([^}]+)\}", path):
+        return all(_exists(path.replace(braces[0], one, 1)) for one in braces[1].split(","))
     return any(REPO.glob(path)) if "*" in path else (REPO / path).exists()
 
 
@@ -45,6 +49,14 @@ def test_the_reader_finds_a_path_and_skips_another_repos():
         "# CannObserv/provisioner docs/BACKUP.md; python infra/backup_db.py\n"
     )
     assert _named(text) == ["infra/a.conf", "docs/HOST-MEMORY.md", "infra/backup_db.py"]
+
+
+def test_a_brace_pattern_needs_every_file_it_names():
+    good = "deploy/address-validator-backup.{service,timer}"
+    assert _named(f"# {good}, and more") == [good]
+    assert _exists(good)
+    assert not _exists("deploy/address-validator-backup.{service,gone}")
+    assert _exists("deploy/address-validator-*.timer")
 
 
 def test_deploy_names_paths_at_all():
