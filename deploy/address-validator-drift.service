@@ -1,0 +1,45 @@
+# The drift check (#485): does live lag main in code that runs, or this host the
+# live release? Hourly, read-only. It runs scripts/deploy_drift.py, installed by
+# deploying-releases and never edited here, against pyproject.toml's
+# [tool.deploying-releases.drift]. What it reports, and the runbook: docs/TIMERS.md.
+[Unit]
+Description=address-validator drift check: does live lag main in code that runs?
+# co-status is reached by its tailnet name.
+Wants=network-online.target
+After=network-online.target tailscaled.service
+# No OnFailure=, on purpose: exit 1 is also "GitHub didn't answer", which the
+# monitor's grace absorbs for one run and pages for two. Its silence covers a
+# broken run too (MONITORED in tests/unit/test_unit_failure_hooks.py).
+
+[Service]
+Type=oneshot
+# No account of its own: the release is world-readable, and REVISION is 444.
+DynamicUser=yes
+WorkingDirectory=/srv/address-validator/live
+# The release WorkingDirectory= resolved, never python through live (#649).
+ExecStart=/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"' python scripts/deploy_drift.py
+SyslogIdentifier=%N
+Environment=PYTHONDONTWRITEBYTECODE=1
+# The hard stop: no GitHub call starts past 60 s, each bounded at 10 s, then
+# one 10 s check-in. Killed here, it sends nothing: silence, never a false ok.
+# No Restart=: the next hour is the retry, and the monitor's grace absorbs one.
+TimeoutStartSec=90
+
+# No env file at all: two credentials, each root-only in a file of its own.
+# The empty fallbacks let the check run when a file is missing, and say so:
+# without the key it exits 1; without the token it exits 2 and asks nothing.
+LoadCredential=status-checkin-key:/etc/address-validator/status-checkin.key
+SetCredential=status-checkin-key:\n
+# A copy of the repo .env's GH_TOKEN, which can also write to this repo, so no
+# other unit gets it. A rotation updates both (docs/TIMERS.md).
+LoadCredential=github-token:/etc/address-validator/github-token
+SetCredential=github-token:\n
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# No swap on this host (#228). Python's standard library and a few HTTPS calls;
+# an OOM kill misses the check-in, so keep the margin (docs/HOST-MEMORY.md).
+MemoryHigh=96M
+MemoryMax=128M

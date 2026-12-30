@@ -31,6 +31,7 @@ curl -s http://localhost:8000/api/v2/health | jq -r .revision   # the build that
 - **A new unit is installed, not enabled**, and a removed one is named, not deleted: both are the operator's.
 - **Migrations are expand-only**, so the previous build still runs: [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md). A database ahead of the code is left alone.
 - **An installed unit is never edited by hand**: change `deploy/`, merge, deploy. `tests/deploy/test_deploy_units.py` compares each with the live release's.
+- **An hourly drift check** alerts when merged code has waited over 8 h for a deploy, or this host no longer matches the live release ([TIMERS.md](TIMERS.md)).
 - **The patching scripts** `patching-hosts-due` and `-report` run from the release too, so a skills bump reaches them at the next deploy ([TIMERS.md](TIMERS.md)).
 
 If the API is crashlooping, run `journalctl -u address-validator -n 50` and read the **whole** traceback. `Unable to configure formatter 'json'` is usually a `ModuleNotFoundError` several frames up. It stops after 10 starts in 600s (manual restarts count): the unit stays `failed` and alerts once ([TIMERS.md](TIMERS.md), #248). Then `sudo systemctl reset-failed address-validator && sudo systemctl start address-validator`.
@@ -319,7 +320,8 @@ uv run python infra/rehash_archive_ips.py --key-file <(sudo cat $K)
 | File | Contents | Loaded by |
 |---|---|---|
 | `/etc/address-validator/.env` | Production secrets — `API_KEY`, DSN, provider creds, `CUSTOM_MODEL_PATH` (relative to the release), `NOTIFIER_*` (unit-failure dispatch, [TIMERS.md](TIMERS.md)) | systemd `EnvironmentFile=` (required) |
-| `/etc/address-validator/*.key` | Keys no environment may hold (root, 0600): `audit-ip-hmac.key` (archive IP HMAC, #352), `status-checkin.key` (liveness and backup check-ins, [TIMERS.md](TIMERS.md)); also `backup-gcs.json`, the backup's create-only GCS key ([RECOVERY.md](RECOVERY.md)) | systemd `LoadCredential=` on the one unit that uses each; by hand, `--key-file <(sudo cat …)` |
+| `/etc/address-validator/*.key` | Keys no environment may hold (root, 0600): `audit-ip-hmac.key` (archive IP HMAC, #352), `status-checkin.key` (liveness, backup and drift check-ins, [TIMERS.md](TIMERS.md)); also `backup-gcs.json`, the backup's create-only GCS key ([RECOVERY.md](RECOVERY.md)) | systemd `LoadCredential=` on each unit that uses it; by hand, `--key-file <(sudo cat …)` |
+| `/etc/address-validator/github-token` | A copy of the repo `.env`'s `GH_TOKEN` (root, 0400), for the drift check alone. Rotate both together ([TIMERS.md](TIMERS.md)) | systemd `LoadCredential=` on `address-validator-drift` |
 | `/home/exedev/address-validator/.env` | Dev/agent secrets — `GH_TOKEN*` PATs (`GH_TOKEN` also answers the deploy's CI gate); `ANTHROPIC_API_KEY` for `curating-context`'s exact `count_tokens` run. A worktree has no `.env`: `export ANTHROPIC_API_KEY=$(grep '^ANTHROPIC_API_KEY=' /home/exedev/address-validator/.env \| cut -d= -f2-)` first | Manual only; no unit loads it (#388) |
 
 ### CORS

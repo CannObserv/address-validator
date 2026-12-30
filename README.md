@@ -286,6 +286,7 @@ openapi.json                   # Committed OpenAPI schema — pinned API contrac
 scripts/
   deploy.sh                    # The release deploy: build, check, switch, verify, or switch back
   deploy_hooks.sh              # This repo's settings and checks for it
+  deploy_drift.py              # The hourly check for merges never deployed (installed, never edited)
   export_openapi.py            # Regenerates openapi.json from the app
   build/                       # Tailwind CLI build and pre-commit hook
   db/                          # DB maintenance and one-time migration scripts

@@ -8,7 +8,8 @@ line tagged ``unit-failure`` at ``crit`` priority (``journalctl -t unit-failure`
 
 Guarded here:
 
-- a new ``deploy/*.timer`` whose service lacks the hook — the failure is silent again;
+- a new ``deploy/*.timer`` whose service lacks the hook — the failure is silent again
+  (:data:`MONITORED` names the one exception, and why);
 - a restarting (``Restart=``) service without the hook, or with it but without
   ``RestartMode=direct`` and a reachable start limit (#248). Under the default
   ``RestartMode=normal`` every crash passes through ``failed`` and fires the hook
@@ -44,7 +45,17 @@ def _section(path: Path, name: str) -> list[str]:
     return lines
 
 
-TIMER_SERVICES = sorted(t.with_suffix(".service") for t in DEPLOY.glob("*.timer"))
+# A service that must not carry the hook, and what reports it instead.
+MONITORED = {
+    "address-validator-drift.service": (
+        "#485: exit 1 is also 'GitHub didn't answer', which is no fault for one run. "
+        "Its co-status monitor expects a check-in an hour, so two silent runs page, "
+        "whatever silenced them"
+    ),
+}
+TIMER_SERVICES = sorted(
+    s for t in DEPLOY.glob("*.timer") if (s := t.with_suffix(".service")).name not in MONITORED
+)
 
 
 def test_timers_exist() -> None:
@@ -56,6 +67,14 @@ def test_timers_exist() -> None:
 def test_timer_service_reports_failure(service: Path) -> None:
     assert service.exists(), f"{service.name} has a timer but no service"
     assert HOOK in _section(service, "Unit"), f"{service.name} lacks {HOOK}"
+
+
+@pytest.mark.parametrize("name", sorted(MONITORED))
+def test_a_monitored_service_has_a_timer_and_no_hook(name: str) -> None:
+    """No stale entry, and no hook: one would page on every GitHub hiccup."""
+    assert MONITORED[name].strip()
+    assert (DEPLOY / name).with_suffix(".timer").is_file(), name
+    assert not any(line.startswith("OnFailure=") for line in _section(DEPLOY / name, "Unit"))
 
 
 def _settings(path: Path, name: str) -> dict[str, str]:
