@@ -4,7 +4,7 @@
 
 ## What this project is
 
-FastAPI service — parses and standardizes US (USPS Pub 28) and Canadian (libpostal sidecar) addresses. systemd+uvicorn on port 8000. libpostal sidecar on port 4400 (pelias/libpostal-service Docker, `infra/libpostal.service`).
+FastAPI service — parses and standardizes US (USPS Pub 28) and Canadian (libpostal sidecar) addresses. systemd+uvicorn on port 8000. libpostal sidecar on port 4400 (pelias/libpostal-service Docker, `deploy/libpostal.service`).
 
 <!-- BEGIN socraticode-policy -->
 ## Code Exploration Policy
@@ -76,7 +76,7 @@ No PII at INFO+: address content never in INFO+ log messages. Event/level table:
 
 ## Validation provider
 
-`VALIDATION_PROVIDER`: `none` (default), `usps`, `google`, or comma-sep list; non-`none` requires `VALIDATION_CACHE_DSN` (PostgreSQL). `VALIDATION_CACHE_TTL_DAYS` (default `30`). `CUSTOM_MODEL_PATH`: `.crfsuite` file (default: bundled usaddress model). Full reference: `docs/VALIDATION-PROVIDERS.md`.
+`VALIDATION_PROVIDER`: `none` (default), `usps`, `google`, or comma-sep list; non-`none` requires `VALIDATION_CACHE_DSN` (PostgreSQL). `VALIDATION_CACHE_TTL_DAYS` (default `30`). `CUSTOM_MODEL_PATH`: `.crfsuite` file, release-relative (default: bundled usaddress model). Full reference: `docs/VALIDATION-PROVIDERS.md`.
 
 ## Deployment
 
@@ -84,17 +84,17 @@ Quick ops (full reference: `docs/DEPLOYMENT.md`):
 
 - Restart: `sudo systemctl restart address-validator` (>10 in 600s → stays `failed`; `reset-failed` first, #248)
 - Logs: `journalctl -u address-validator -f`
-- Re-install units: `sudo infra/install-units.sh [unit…]` (restart the service if its unit changed); `infra/install-units.sh --check` flags drift — re-run after moving any path a unit references (#228)
+- Deploy: `scripts/deploy.sh` from the main checkout — releases `origin/main`, installs `deploy/` units, verifies or switches back. Owner's word each time → [Deploying](docs/DEPLOYMENT.md#deploying)
 - Pre-commit hooks: `uv run pre-commit install`
 
 ## Infrastructure
 
 Single-VM dev+prod model ([exe.dev](https://exe.dev)):
-- Port 8000 = systemd production service (main worktree) — **never** start uvicorn on it by hand
+- Port 8000 = systemd production service (`/srv/address-validator/live`) — **never** start uvicorn on it by hand
 - Port 8001 = dev server (active git worktree, `--reload`), at `https://address-validator.exe.xyz:8001/`
 - **No swap**; sessions can be OOM-killed, services are shielded by reservations — still reserve big installs → [docs/HOST-MEMORY.md](docs/HOST-MEMORY.md)
-- All development in `.worktrees/<branch-slug>/` via the `using-git-worktrees` scripts (never `git worktree remove`), landed by GitHub PR (`.skills/merge_mode` `pr`); the main checkout only pulls, which deploys
-- New worktree bootstrap: `uv sync` **and** `bash .skills/doctor.sh` (~2 s) — no `.venv` is linked in (`.skills/worktree_venv=none`: under the `link` default a worktree's `uv sync` *prunes* the port-8000 service's venv), and every vendored skill/hook symlink dangles until the doctor initializes submodules ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
+- All development in `.worktrees/<branch-slug>/` via the `using-git-worktrees` scripts (never `git worktree remove`), landed by GitHub PR (`.skills/merge_mode` `pr`); the main checkout only pulls, which deploys nothing
+- New worktree bootstrap: `uv sync` **and** `bash .skills/doctor.sh` (~2 s) — no `.venv` is linked in (`.skills/worktree_venv=none`: under `link`, a worktree's `uv sync` *prunes* the main checkout's), and every vendored skill/hook symlink dangles until the doctor initializes submodules
 - Dev server: from the worktree root, `PYTHONPATH=src` + `--log-config` both mandatory (boot fails without)
 - Full worktree + dev-server reference → [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
@@ -183,7 +183,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — units, [timers](docs/TIMERS.md), DB scripts, env, worktree + dev-server
 - [docs/HOST-MEMORY.md](docs/HOST-MEMORY.md) — memory reservations, OOM ordering, SocratiCode pins, shared store + re-index
 - [docs/TAILNET.md](docs/TAILNET.md) — tailnet node, ACL, MagicDNS takeover, join/rejoin (notifier hop)
-- [docs/SENSITIVE-AREAS.md](docs/SENSITIVE-AREAS.md) — per-module risk table: what breaks silently; [infra/](docs/SENSITIVE-AREAS-INFRA.md)
+- [docs/SENSITIVE-AREAS.md](docs/SENSITIVE-AREAS.md) — per-module risk table: what breaks silently; [deploy/, infra/](docs/SENSITIVE-AREAS-INFRA.md)
 - [docs/VALIDATION-PROVIDERS.md](docs/VALIDATION-PROVIDERS.md) — provider env vars, DPV→status map, quotas; [USPS gap](docs/USPS-GAP-RUNBOOK.md)
 - [docs/VALIDATION-STATUS.md](docs/VALIDATION-STATUS.md) — `ValidationResult.status` vocabulary
 - [docs/WARNINGS.md](docs/WARNINGS.md) — `warnings[]` + `warning_codes[]` catalogue

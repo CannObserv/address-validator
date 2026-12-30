@@ -1,52 +1,17 @@
 # Scheduled timers
 
-Split out of [DEPLOYMENT.md](DEPLOYMENT.md), which keeps the service unit, ports, worktrees and env. Every `infra/*.timer`: install, schedule, alerting, journal queries.
+Split out of [DEPLOYMENT.md](DEPLOYMENT.md), which keeps the service unit, ports, worktrees and env. Every `deploy/*.timer`: schedule, alerting, journal queries.
 
-Installed units are copies: they do not follow the repo. `infra/install-units.sh`
-is the single install path — it copies units, runs `daemon-reload`, and clears
-stale `failed` state. Run it whenever a unit **or a path a unit references**
-changes; #109 moved scripts out of `scripts/` without re-installing, and two
-units failed nightly for months unnoticed (#228).
+The deploy installs these units and restarts a timer whose file changed; it enables none ([DEPLOYMENT.md](DEPLOYMENT.md#deploying)). A new timer, or a rebuilt host, needs each one enabled once:
 
 ```bash
-sudo infra/install-units.sh                          # all infra/*.service + *.timer
-sudo infra/install-units.sh audit-archive.service    # just one
-infra/install-units.sh --check                       # exit 1 on drift; sudo to include address-validator.service
-```
-
-It installs mode 0644, so the root-only `0600` that `address-validator.service`
-carries today goes away on its next install (its text is public in the repo);
-until then `--check` needs sudo to compare it. Scope is `*.service` + `*.timer`
-only: the `infra/*.conf` memory drop-ins are not installed or checked here —
-see [HOST-MEMORY.md](HOST-MEMORY.md#reservations). It does not enable units.
-First-time timer installs still need `enable --now`:
-
-```bash
-# Audit log archive timer (daily GCS archival + row deletion)
-sudo infra/install-units.sh audit-archive.service audit-archive.timer \
-  && sudo systemctl enable --now audit-archive.timer
-
-# Validation-cache TTL sweep timer (daily 04:00 UTC)
-sudo infra/install-units.sh cache-sweep.service cache-sweep.timer \
-  && sudo systemctl enable --now cache-sweep.timer
-
-# Archive-age check (daily 06:00 UTC): alerts if audit-archive stops running (#249)
-sudo infra/install-units.sh archive-age-check.service archive-age-check.timer \
-  && sudo systemctl enable --now archive-age-check.timer
-
-# libpostal liveness probe (every 2 min): alerts if the sidecar stops answering (#256)
-sudo infra/install-units.sh libpostal-probe.service libpostal-probe.timer \
-  && sudo systemctl enable --now libpostal-probe.timer
-
-# API liveness check-in to co-status (every 5 min): hung, degraded, VM down (#255)
-sudo infra/install-units.sh address-validator-liveness.service address-validator-liveness.timer \
-  && sudo systemctl enable --now address-validator-liveness.timer
-
-# Nightly Postgres backup to GCS (02:30 UTC, #240). Role and key first, and one
-# hand-started run before enabling: docs/RECOVERY.md "Install and first run"
-sudo infra/install-units.sh address-validator-backup.service address-validator-backup.timer \
-  && sudo systemctl start address-validator-backup.service \
-  && sudo systemctl enable --now address-validator-backup.timer
+sudo systemctl enable --now address-validator-audit-archive.timer      # daily 03:00 UTC: GCS archival + row deletion
+sudo systemctl enable --now address-validator-cache-sweep.timer        # daily 04:00 UTC: validation-cache TTL
+sudo systemctl enable --now address-validator-archive-age-check.timer  # daily 06:00 UTC: alerts if the archive stops (#249)
+sudo systemctl enable --now address-validator-libpostal-probe.timer    # every 2 min: the sidecar stops answering (#256)
+sudo systemctl enable --now address-validator-liveness.timer           # every 5 min: hung, degraded, VM down (#255)
+# 02:30 UTC backup (#240): role, key and one hand-started run first, docs/RECOVERY.md "Install and first run"
+sudo systemctl enable --now address-validator-backup.timer
 ```
 
 Rule, exit codes, limits: `infra/archive_age_check.py` docstring.
@@ -55,7 +20,7 @@ Rule, exit codes, limits: `infra/archive_age_check.py` docstring.
 `gs://co-address-validator-backup/<hostname>/<ts>.dump`, create-only, as its own
 `DynamicUser=` with no database credential. A missing key fails the start
 (`243/CREDENTIALS`, no `SetCredential=` fallback); a failed run alerts through
-`unit-failure@` and checks in `alert` to co-status's `co-address-validator-backup`,
+`OnFailure=` and checks in `alert` to co-status's `co-address-validator-backup`,
 whose deadline catches a run that never happens. Provisioning, restore, the
 go/no-go and the drill: [RECOVERY.md](RECOVERY.md).
 
@@ -74,7 +39,7 @@ No `OnCalendar=`: a declared frequent probe (`FREQUENT_PROBES`,
 
 ```bash
 journalctl -t libpostal-probe -p info     # misses, alert, recovery, stand-downs
-cat /run/libpostal-probe/misses           # consecutive misses; a reboot clears it
+cat /run/address-validator-libpostal-probe/misses   # consecutive misses; a reboot clears it
 ```
 
 **API liveness check-in** (#255): the off-VM uptime check. Every 5 min
@@ -93,7 +58,7 @@ VM; healthchecks.io watches co-status). Rule, sizing and exit codes: the
 
 A fault reports on the first failing run: 5 min + 20 s after onset at most. A
 deploy restart (~4 s) or the boot's ~6 s 503 falls inside the retry and never
-reports. A crashloop alerts twice by design: `unit-failure@` when the start
+reports. A crashloop alerts twice by design: `OnFailure=` when the start
 limit trips, and co-status's `unreachable`.
 
 - **Key:** `/etc/address-validator/status-checkin.key`, root, mode 0600, read by
@@ -144,13 +109,17 @@ in to the co-status monitor the knob's `patch-due` line names, on the
 the settled record and the quiet marker: the skill's `references/due.md`.
 
 - **The skill's units, not ours:** `install-due.sh` renders them into
-  `/etc/systemd/system` from `skills/patching-hosts/assets/due/`. So
-  `infra/install-units.sh --check` and `test_patching_knob.py`'s quiet-range
-  test don't see them. **Main checkout only:** it pins `ExecStart=` to the
-  physical `patch-due.sh` and `--config` to the knob of the checkout it runs
-  from, so one run from a worktree breaks when the worktree goes. After a
-  skills bump: `cd /home/exedev/address-validator && sudo bash
-  skills/patching-hosts/scripts/install-due.sh --host address-validator --check`.
+  `/etc/systemd/system` from `skills/patching-hosts/assets/due/`, so
+  `test_patching_knob.py`'s quiet-range test doesn't see them. They run the
+  skill's scripts and the knob from the live release, at the commit it pins.
+  After a deploy that bumps the skill, from `/`:
+
+  ```bash
+  V=/srv/address-validator/live
+  sudo bash $V/skills-vendor/gregoryfoster-skills/skills/patching-hosts/scripts/install-due.sh \
+    --host address-validator --scripts-dir $V/skills-vendor/gregoryfoster-skills/skills/patching-hosts/scripts \
+    --config $V/.skills/patching-hosts --check   # exit 1: re-run without --check
+  ```
 - **Key:** `/etc/patching-hosts/status-checkin.key` (root, 0600), due.md's
   default, read through `LoadCredential=`. It's a copy of the tenant key, kept
   separate so it can change on its own later. **A tenant-key rotation updates
@@ -179,12 +148,9 @@ findings, no address data) to the cohort's inventory service, the knob's
 newest reading is over 36 h old. Fields and exit codes: the skill's
 `references/report.md`.
 
-- **The skill's units, not ours,** the same as patch-due's: main checkout only,
-  and after a skills bump **or a change to the `report` line** (the timer keeps
-  its old time until a re-install) `cd /home/exedev/address-validator && sudo bash
-  skills/patching-hosts/scripts/install-report.sh --host address-validator --check`
-  (exit 1: re-run without `--check`). **Root runs the checkout's scripts daily:**
-  keep the checkout writable by its owner alone. #485 moves units off it.
+- **The skill's units, not ours,** the same as patch-due's: the command above
+  with `install-report.sh`, after a deploy that bumps the skill **or changes the
+  `report` line** (the timer keeps its old time until a re-install).
 - **Key:** `/etc/patching-hosts/inventory-key` (root, 0600), read through
   `LoadCredential=`. Minted by the inventory service for this VM name, so it's
   not a co-status key. **Rotation** is the operator's, from provisioner's side:
@@ -209,7 +175,7 @@ Runbook: 401 is an unknown or revoked key, 403 a key minted for another VM, 422 
 field the service refused (all exit 3); exit 4 is the service or the tailnet hop ([TAILNET.md](TAILNET.md)).
 
 **Failures are reported to the journal and pushed through notifier.** Every
-timer-driven service carries `OnFailure=unit-failure@%n.service`. A failed
+timer-driven service carries `OnFailure=address-validator-unit-failure@%n.service`. A failed
 oneshot otherwise only sets `failed` state, which is how #228 went unnoticed.
 A new timer's service must carry the hook — `tests/unit/test_unit_failure_hooks.py`
 enforces it.
@@ -233,7 +199,7 @@ priority, and the tail sends each one as `LEVEL logger: message [ExceptionClass]
 never the traceback; read that on the host with `journalctl -u address-validator
 -n 50`. libpostal's stderr, the only output it keeps, is filed at `err`.
 
-The `infra/unit-failure@.service` template runs two steps:
+The `deploy/address-validator-unit-failure@.service` template runs two steps:
 
 1. **Journal line (the fallback).** One `crit` line tagged `unit-failure`
    naming the failed unit. It runs first and needs no network, venv or config.
@@ -249,7 +215,7 @@ The `infra/unit-failure@.service` template runs two steps:
 ```bash
 journalctl -t unit-failure                        # every reported failure
 journalctl -t unit-failure --since today
-journalctl -u 'unit-failure@*' -p warning         # dispatches that did not deliver
+journalctl -u 'address-validator-unit-failure@*' -p warning   # dispatches that did not deliver
 ```
 
 Only WARNING+ lines leave the host, and the API's JSON records only as
@@ -290,8 +256,8 @@ the same path a real failure does: `MONITOR_*` variables, the
 `systemd-run` does not expand `%n`, so spell out the handler name:
 
 ```bash
-sudo systemd-run --unit=av-smoke -p OnFailure=unit-failure@av-smoke.service.service /bin/false
-journalctl -u unit-failure@av-smoke.service.service -n 5   # "notifier dispatch … succeeded"
+sudo systemd-run --unit=av-smoke -p OnFailure=address-validator-unit-failure@av-smoke.service.service /bin/false
+journalctl -u address-validator-unit-failure@av-smoke.service.service -n 5   # "notifier dispatch … succeeded"
 sudo systemctl reset-failed av-smoke.service
 ```
 
@@ -299,17 +265,16 @@ For a restarting unit, add its settings to the same command
 (`-p Restart=on-failure -p RestartSec=3 -p RestartMode=direct -p StartLimitIntervalSec=600 -p StartLimitBurst=10`):
 expect `NRestarts=10`, then `failed`, and **one** `unit-failure` line, about 35s in.
 
-The quick check, `sudo systemctl start unit-failure@smoke-test.service`, carries
+The quick check, `sudo systemctl start address-validator-unit-failure@smoke-test.service`, carries
 no `MONITOR_*` variables. It reports result `manual` and uses a fresh
 `{unit}:manual:{uuid}` key. Never use a fixed key: notifier returns a replayed
 key's earlier dispatch and delivers nothing.
 
-One failed run yields one dispatch. **Deploying a handler change:** run `uv sync` in the main
-checkout first. Without `notifier-client` in its `.venv`, the import fails
-before any fail-open code runs, and the `-` prefix hides it: failures go
-journal-only, silently. Then `sudo infra/install-units.sh unit-failure@.service`.
+One failed run yields one dispatch. The `-` prefix hides a handler that can't
+import: failures go journal-only, silently. So the deploy imports every unit's
+script from the release before it switches.
 
-**Disk GC and headroom sensor (#326).** Root-disk garbage collection is the cohort's canonical disk GC (CannObserv/provisioner#61), not this repo's: it replaced `disk-hygiene` and `docker-prune` (#326). Installed from the pinned `co-image-base` release by the vendored `/maintaining-host-disk` skill, whose `scripts/_pin.sh` is the only place the release is named; a skills-vendor bump that raises the pin's `VERSION` is how an update arrives. Files live under `/usr/local/lib/` (units in `/usr/local/lib/systemd/system/`), so `infra/install-units.sh` neither installs nor checks them. **Never edit the installed copy**: raise a change on Provisioner through the operator.
+**Disk GC and headroom sensor (#326).** Root-disk garbage collection is the cohort's canonical disk GC (CannObserv/provisioner#61), not this repo's: it replaced `disk-hygiene` and `docker-prune` (#326). Installed from the pinned `co-image-base` release by the vendored `/maintaining-host-disk` skill, whose `scripts/_pin.sh` is the only place the release is named; a skills-vendor bump that raises the pin's `VERSION` is how an update arrives. Files live under `/usr/local/lib/` (units in `/usr/local/lib/systemd/system/`), so the deploy neither installs nor checks them. **Never edit the installed copy**: raise a change on Provisioner through the operator.
 
 | Unit | Schedule | Does |
 |---|---|---|
@@ -333,5 +298,5 @@ sudo /usr/bin/python3 -I /usr/local/lib/cannobserv/disk-gc/disk-gc gc   # report
 The cache sweep deletes `validated_addresses` rows (and their `query_patterns` pointers) older than `VALIDATION_CACHE_TTL_DAYS`. Dry-run any time with `PYTHONPATH=src uv run python infra/sweep_cache.py --dry-run` (`PYTHONPATH=src` is required — the package is not installed editable). Logs swept counts to the journal:
 
 ```bash
-journalctl -u cache-sweep -p info
+journalctl -u address-validator-cache-sweep -p info
 ```

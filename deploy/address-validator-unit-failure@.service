@@ -1,0 +1,30 @@
+[Unit]
+Description=Report failure of %i to the journal and notifier
+# Target of OnFailure=address-validator-unit-failure@%n.service on every
+# timer-driven unit (#228) and every restarting one, which fires it once per
+# crashloop (#248).
+# 1. One crit line tagged unit-failure: `journalctl -t unit-failure`. Always first,
+#    and needs no network, venv or config — it is the fallback.
+# 2. A notifier dispatch (#232). The leading `-` makes systemd ignore its exit
+#    status, so fail-open holds even if the script itself is broken.
+# Deliberately no OnFailure= of its own — a failing handler would recurse.
+
+[Service]
+Type=oneshot
+User=exedev
+# `-`: with live missing or broken, every unit fails to start; the line below
+# must still be logged.
+WorkingDirectory=-/srv/address-validator/live
+# The release is root's and read-only, its bytecode already compiled.
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/address-validator/.env
+ExecStart=/usr/bin/logger -t unit-failure -p daemon.crit "%i failed; see: journalctl -u %i -n 50"
+# From the release WorkingDirectory= resolved to, never through live: Python takes
+# sys.prefix from the path it was started by, so a run still going after a switch
+# would import the next release's packages (gregoryfoster/skills#649).
+# PYTHONPATH: journal_logging takes its priority map from
+# address_validator.core.journal (#252).
+ExecStart=-/bin/sh -c 'r=$$(pwd -P); export PYTHONPATH="$$r/src"; exec "$$r/.venv/bin/$$0" "$$@"' python infra/notify_unit_failure.py %i
+SyslogIdentifier=%N
+# The script bounds itself at 70s (journalctl 10s + RUN_BUDGET_SECONDS); this is the backstop.
+TimeoutStartSec=90

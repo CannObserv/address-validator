@@ -163,7 +163,7 @@ fi
 RC=0
 PATH="$sandbox/bin:$PATH" env -u RUNTIME_DIRECTORY "$SCRIPT" >"$OUT" 2>"$ERR" || RC=$?
 check "no RUNTIME_DIRECTORY: exits 2 (config error, alerts)" test "$RC" -eq 2
-check "no RUNTIME_DIRECTORY: says to run the unit" /bin/grep -q "libpostal-probe.service" "$ERR"
+check "no RUNTIME_DIRECTORY: says to run the unit" /bin/grep -q "run it as address-validator-libpostal-probe.service" "$ERR"
 check "no JOURNAL_STREAM: no priority prefix" lacks "^<" "$ERR"
 
 # --- journal-warn.sh's stream check (#246), moved from disk-hygiene-test.sh (#326) ---

@@ -21,7 +21,7 @@ A record logged with an exception adds `exc_info` (the formatted traceback) and 
 | App loggers | `core/logging.py::configure_logging()`, called at `main.py` import |
 | `uvicorn`, `uvicorn.access`, `uvicorn.error` | `core/log_config.json` (dictConfig), via the `"()"` factory key |
 
-`core/log_config.json` is passed to uvicorn as `--log-config src/address_validator/core/log_config.json` in `infra/address-validator.service` **and** in every dev-server command. Drop the flag and uvicorn's own loggers keep their plain-text handlers, so journald gets plain access/error lines interleaved with JSON app records. `tests/unit/core/test_logging.py` pins the field set, the dictConfig validity, and the `ExecStart` wiring.
+`core/log_config.json` is passed to uvicorn as `--log-config src/address_validator/core/log_config.json` in `deploy/address-validator.service` **and** in every dev-server command. Drop the flag and uvicorn's own loggers keep their plain-text handlers, so journald gets plain access/error lines interleaved with JSON app records. `tests/unit/core/test_logging.py` pins the field set, the dictConfig validity, and the `ExecStart` wiring.
 
 ## Request correlation
 
@@ -40,8 +40,8 @@ Under systemd, every writer gives journald each line's real priority, so `journa
 | Writer | Units | How the priority is set | In the tail as |
 |---|---|---|---|
 | API, JSON on stdout | `address-validator` | `<N>` prefix on the **whole** record, `exc_info` included (`core/logging.py::JournalJsonFormatter`, when stdout is the journal) | `LEVEL logger: <message, first line> [exc_type]` |
-| Python infra scripts | `cache-sweep`, `audit-archive`, `archive-age-check`, `address-validator-backup`, `unit-failure@` | `<N>` on a record's first line; continuation lines stay at info (`infra/journal_logging.py`) | the line as written |
-| Shell timer scripts | `libpostal-probe`, `address-validator-liveness` | `<4>` on each warning line (`infra/journal-warn.sh`) | the line as written |
+| Python infra scripts | `address-validator-{cache-sweep,audit-archive,archive-age-check,backup}`, `address-validator-unit-failure@` | `<N>` on a record's first line; continuation lines stay at info (`infra/journal_logging.py`) | the line as written |
+| Shell timer scripts | `address-validator-libpostal-probe`, `address-validator-liveness` | `<4>` on each warning line (`infra/journal-warn.sh`) | the line as written |
 | libpostal sidecar | `libpostal` | `SyslogLevel=err` on every stderr line; stdout is discarded (#328) | the line as written |
 
 The level map and the journal-stream test are in `core/journal.py`, the one copy both Python formatters use. The shell scripts have only the one warning level.
@@ -137,7 +137,7 @@ New modules: one `getLogger(__name__)` per module; `caplog` assertions in corres
 
 ## libpostal sidecar — no logs, by design
 
-`wof-libpostal-server` logs every `/parse` and `/expand` request to stdout as `STATUS parse|expand '<address>' <duration>`, with no flag to turn it off. The sidecar is in the production path, so this is the same data the policy covers. `infra/libpostal.service` therefore keeps none of its stdout (#328): `--log-driver=none` drops Docker's `json-file` copy, and `StandardOutput=null` drops the journal copy. The second is needed because an attached `docker run` streams the container's stdout through the CLI whatever the log driver is. stderr stays in the journal, where the server's ERROR/FATAL lines and Docker's own startup errors go. `docker logs libpostal` has nothing to show. A clean start leaves no server lines in `journalctl -u libpostal`: nothing writes to stderr at startup (upstream never sets gracehttp's logger). The only expected lines are systemd's own. The `docker rm -f` cleanup and `docker stop` discard their stderr, whose usual content is `No such container` because `--rm` has already removed the container. Every stderr line that remains is filed at `err` (`SyslogLevel=err`, #252), so it reaches the unit-failure tail. Any line there is an error. Whether the sidecar is up is the liveness probe's job (#256). `tests/unit/test_libpostal_unit_logging.py` pins these settings.
+`wof-libpostal-server` logs every `/parse` and `/expand` request to stdout as `STATUS parse|expand '<address>' <duration>`, with no flag to turn it off. The sidecar is in the production path, so this is the same data the policy covers. `deploy/libpostal.service` therefore keeps none of its stdout (#328): `--log-driver=none` drops Docker's `json-file` copy, and `StandardOutput=null` drops the journal copy. The second is needed because an attached `docker run` streams the container's stdout through the CLI whatever the log driver is. stderr stays in the journal, where the server's ERROR/FATAL lines and Docker's own startup errors go. `docker logs libpostal` has nothing to show. A clean start leaves no server lines in `journalctl -u libpostal`: nothing writes to stderr at startup (upstream never sets gracehttp's logger). The only expected lines are systemd's own. The `docker rm -f` cleanup and `docker stop` discard their stderr, whose usual content is `No such container` because `--rm` has already removed the container. Every stderr line that remains is filed at `err` (`SyslogLevel=err`, #252), so it reaches the unit-failure tail. Any line there is an error. Whether the sidecar is up is the liveness probe's job (#256). `tests/unit/test_libpostal_unit_logging.py` pins these settings.
 
 ## Journal retention — persistent, capped at 512M
 
@@ -146,7 +146,7 @@ The journal persists across reboots since #241, capped at **512M** on the 30 G r
 | Piece | What it does |
 |---|---|
 | `systemctl unmask systemd-journal-flush.service` | the fix: at each boot the vendor unit (pulled by `sysinit.target`) runs `journalctl --flush`, moving `/run/log/journal` into `/var/log/journal`. A drop-in can't do this: systemd ignores drop-ins on a masked unit |
-| `infra/journald.conf.d/address-validator.conf` → `/etc/systemd/journald.conf.d/` | tracks `Storage=persistent` and sets `SystemMaxUse=512M`. Install: [DEPLOYMENT.md](DEPLOYMENT.md#journal) |
+| `deploy/journald.conf.d/address-validator.conf` → `/etc/systemd/journald.conf.d/` | tracks `Storage=persistent` and sets `SystemMaxUse=512M`. Install: [DEPLOYMENT.md](DEPLOYMENT.md#journal) |
 | gregoryfoster/skills#425's `zz-cannobserv-journal.conf` (not installed yet, #326) | sets the same 512M in `/usr/local/lib/systemd/journald.conf.d/`. It sorts last and wins, so keep the two equal |
 
 - **What can put the mask back:** a VM rebuilt from the Feb-2026 image. An apt upgrade of systemd can't: dpkg never writes masks in `/etc/systemd/system`. Newer exeuntu images don't mask the flush. `tests/unit/test_journald_config.py` fails on the host if the unit is masked again or `system.journal` is missing, and the patching-hosts probe reports `journal:volatile`. The knob holds no exception for it.

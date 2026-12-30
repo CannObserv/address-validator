@@ -27,10 +27,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 KNOB = REPO_ROOT / ".skills" / "patching-hosts"
 READ_KNOB = REPO_ROOT / "skills" / "patching-hosts" / "scripts" / "read-knob.sh"
 INFRA = REPO_ROOT / "infra"
-APT_PREFS = INFRA / "apt-preferences.d" / "address-validator"
+DEPLOY = REPO_ROOT / "deploy"
+APT_PREFS = DEPLOY / "apt-preferences.d" / "address-validator"
 APT_PREFS_INSTALLED = Path("/etc/apt/preferences.d/address-validator")
 HOST = "address-validator"
-DEPLOY_ROOT = "/home/exedev/address-validator"
+DEPLOY_ROOT = "/srv/address-validator/live"
 
 PUBLIC_CALLERS = {"CannObserv/power-map", "CannObserv/wslcb-licensing-tracker"}
 FOLLOWED = {
@@ -39,9 +40,9 @@ FOLLOWED = {
     "cli.github.com": {"gh"},
 }
 #: The gh origin (#489): installed together, or the origin is unpinned or unsigned.
-GH_PREFS = INFRA / "apt-preferences.d" / "github-cli"
-GH_SOURCE = INFRA / "apt-sources.d" / "github-cli.sources"
-GH_KEY = INFRA / "apt-keyrings" / "githubcli-archive-keyring.asc"
+GH_PREFS = DEPLOY / "apt-preferences.d" / "github-cli"
+GH_SOURCE = DEPLOY / "apt-sources.d" / "github-cli.sources"
+GH_KEY = DEPLOY / "apt-keyrings" / "githubcli-archive-keyring.asc"
 GH_INSTALLED = {
     GH_PREFS: Path("/etc/apt/preferences.d/github-cli"),
     GH_SOURCE: Path("/etc/apt/sources.list.d/github-cli.sources"),
@@ -158,7 +159,7 @@ def test_no_image_owner_line() -> None:
 # a deliberate restart never alerts. Every other timer is a scheduled job, still
 # bound by the quiet-range rule.
 FREQUENT_PROBES = {
-    "libpostal-probe.timer": (
+    "address-validator-libpostal-probe.timer": (
         "#256: libpostal answering, every 2 min. Reads one synthetic /parse; "
         "a quiet range or a window stand-down would blind it exactly when the "
         "patch run restarts the sidecar"
@@ -200,7 +201,7 @@ def test_every_timer_fires_inside_a_quiet_range_and_outside_the_window() -> None
     """A new timer, or a moved one, that lands in the window goes red here."""
     quiet = [_span(words[0]) for words in _named("quiet") if len(words) == 1]
     windows = [words[1] for words in _named("window")]
-    timers = sorted(t for t in INFRA.glob("*.timer") if t.name not in FREQUENT_PROBES)
+    timers = sorted(t for t in DEPLOY.glob("*.timer") if t.name not in FREQUENT_PROBES)
     assert timers
     for timer in timers:
         calendars = _setting(timer, "OnCalendar")
@@ -219,7 +220,7 @@ CANONICAL_GC_TIMER = Path("/usr/local/lib/systemd/system/cannobserv-disk-gc.time
 
 
 def test_the_canonical_disk_gc_fires_inside_a_quiet_range() -> None:
-    """Provisioner's GC timer (#326) isn't in infra/, so the test above can't see
+    """Provisioner's GC timer (#326) isn't in deploy/, so the test above can't see
     it. Its whole span, OnCalendar= plus RandomizedDelaySec=, must sit in one
     quiet range: an update that moved it goes red on the host."""
     if socket.gethostname() != HOST:
@@ -246,7 +247,7 @@ def test_the_canonical_disk_gc_fires_inside_a_quiet_range() -> None:
 def test_each_frequent_probe_is_a_timer_with_a_reason() -> None:
     """No stale entry: a removed or renamed probe can't keep an exemption."""
     for name, reason in FREQUENT_PROBES.items():
-        assert (INFRA / name).is_file(), name
+        assert (DEPLOY / name).is_file(), name
         assert reason.strip(), name
 
 
@@ -256,7 +257,7 @@ def test_a_frequent_probe_is_monotonic_and_keeps_its_cadence(name: str) -> None:
     rule binds. Its run is bounded below its interval: ``OnUnitActiveSec=``
     counts from a run's start, so one that outlasted it would start the next
     straight after, and misses would land closer than the sizing assumes."""
-    timer = INFRA / name
+    timer = DEPLOY / name
     service = timer.with_suffix(".service")
     assert _setting(timer, "OnCalendar") == [], f"{name}: a scheduled job, not a probe"
     (interval,) = _setting(timer, "OnUnitActiveSec")
@@ -264,40 +265,45 @@ def test_a_frequent_probe_is_monotonic_and_keeps_its_cadence(name: str) -> None:
     assert _seconds(timeout) < _seconds(interval), f"{service.name}: a run can outlast its interval"
 
 
-@pytest.mark.parametrize("name", sorted(FREQUENT_PROBES))
-def test_a_frequent_probe_restarts_nothing(name: str) -> None:
-    """It runs through the window, so it must not be a restarter a data-store
-    step would have to stop. Read the way the skill's scan reads it: the unit's
-    Exec lines and each absolute script they name, comments left out."""
-    service = (INFRA / name).with_suffix(".service")
+def _code_lines(script: Path) -> list[str]:
+    """A script's lines without comments or, for Python, docstrings: the backup's
+    usage docstring names ``systemctl start``, and it isn't a call."""
+    lines = dict(enumerate(script.read_text().splitlines(), start=1))
+    if script.suffix == ".py":
+        for node in ast.walk(ast.parse(script.read_text())):
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+                for number in range(node.lineno, node.end_lineno + 1):
+                    lines.pop(number, None)
+    return [ln for ln in lines.values() if not ln.lstrip().startswith("#")]
+
+
+# The scan can't follow the release wrapper (#485), so the knob excepts these by
+# a glob, which would cover a unit added later that does restart something. The
+# tests below read what the scan can't.
+EXCEPTED_UNITS = sorted(DEPLOY.glob("address-validator-*.service"))
+# The one unit that names no script: it runs a module, then alembic.
+MODULE_UNITS = {"address-validator-migrate@.service"}
+
+
+def test_the_wrapped_units_are_excepted_as_restarters() -> None:
+    excepted = {words[0] for words in _named("exception") if words[0].startswith("not-restarter:")}
+    assert excepted == {
+        "not-restarter:address-validator-unit-failure@.service",
+        "not-restarter:address-validator-*.service",
+    }
+
+
+@pytest.mark.parametrize("service", EXCEPTED_UNITS, ids=lambda p: p.name)
+def test_no_excepted_unit_restarts_a_service(service: Path) -> None:
     exec_lines = re.findall(r"^Exec\w*=(.*)$", service.read_text(), re.M)
     assert exec_lines
     for line in exec_lines:
         assert not SKILL_RESTART_RE.search(line), f"{service.name}: {line}"
-        for word in line.split():
-            if word.startswith(DEPLOY_ROOT + "/infra/"):
-                script = INFRA / word.removeprefix(DEPLOY_ROOT + "/infra/")
-                lines = script.read_text().splitlines()
-                code = [ln for ln in lines if not ln.lstrip().startswith("#")]
-                hits = [ln for ln in code if SKILL_RESTART_RE.search(ln)]
-                assert hits == [], f"{script.name} reads as a restarter: {hits}"
-
-
-def test_the_backup_is_excepted_as_a_restarter_only_for_its_docstring() -> None:
-    """The scan reads backup_db.py's usage docstring as a restarter, so the knob
-    excepts it (#392). The reason must stay true: every scan hit sits inside the
-    module docstring, and the unit's own Exec lines match nothing."""
-    excepted = {words[0] for words in _named("exception")}
-    assert "not-restarter:address-validator-backup.service" in excepted
-    service = INFRA / "address-validator-backup.service"
-    for line in re.findall(r"^Exec\w*=(.*)$", service.read_text(), re.M):
-        assert not SKILL_RESTART_RE.search(line), f"{service.name}: {line}"
-    script = INFRA / "backup_db.py"
-    doc = ast.parse(script.read_text()).body[0]
-    assert isinstance(doc, ast.Expr) and isinstance(doc.value, ast.Constant)
-    for number, line in enumerate(script.read_text().splitlines(), start=1):
-        if not line.lstrip().startswith("#") and SKILL_RESTART_RE.search(line):
-            assert doc.lineno <= number <= doc.end_lineno, f"backup_db.py:{number}: {line}"
+    scripts = [w for line in exec_lines for w in line.split() if w.startswith("infra/")]
+    assert scripts or service.name in MODULE_UNITS, f"{service.name}: no script to read"
+    for name in scripts:
+        hits = [ln for ln in _code_lines(REPO_ROOT / name) if SKILL_RESTART_RE.search(ln)]
+        assert hits == [], f"{name} reads as a restarter: {hits}"
 
 
 def test_the_restart_pattern_matches_the_vendored_scan() -> None:
@@ -317,7 +323,7 @@ def test_a_libpostal_restart_never_alerts() -> None:
     """An outage of D seconds spans at most ``D // interval + 1`` probe runs, so
     it reaches MISSES_TO_ALERT only if ``D >= (misses - 1) * interval``."""
     (misses,) = re.findall(r"^MISSES_TO_ALERT=(\d+)$", LIBPOSTAL_PROBE.read_text(), re.M)
-    (interval,) = _setting(INFRA / "libpostal-probe.timer", "OnUnitActiveSec")
+    (interval,) = _setting(DEPLOY / "address-validator-libpostal-probe.timer", "OnUnitActiveSec")
     assert (int(misses) - 1) * _seconds(interval) > LIBPOSTAL_RESTART_SECONDS
 
 
@@ -326,7 +332,7 @@ def test_the_libpostal_probe_watches_a_real_unit() -> None:
     so a renamed or dropped sidecar unit would stand the probe down every tick,
     at info: blind, silently."""
     (unit,) = re.findall(r"^UNIT=(\S+)$", LIBPOSTAL_PROBE.read_text(), re.M)
-    assert (INFRA / unit).is_file(), unit
+    assert (DEPLOY / unit).is_file(), unit
     assert [unit] in _named("service"), f"{unit} is no knob service line"
 
 
@@ -356,7 +362,7 @@ def test_a_liveness_run_is_bounded_by_its_unit() -> None:
     worst = (
         _liveness("RETRY_SECONDS") + 2 * _liveness("PROBE_MAX_TIME") + _liveness("CHECKIN_MAX_TIME")
     )
-    (timeout,) = _setting(LIVENESS.with_suffix(".service"), "TimeoutStartSec")
+    (timeout,) = _setting(DEPLOY / "address-validator-liveness.service", "TimeoutStartSec")
     assert worst < _seconds(timeout)
 
 
@@ -503,7 +509,7 @@ def test_the_recovery_point_is_the_nightly_backup() -> None:
     assert _named("backup") == [
         ["address-validator-backup.service", "postgresql@16-main", f"object={BACKUP_OBJECT_ERE}"]
     ]
-    assert (INFRA / "address-validator-backup.service").is_file()
+    assert (DEPLOY / "address-validator-backup.service").is_file()
 
 
 # The backup line's object= ERE (#490): one capture group, the uploaded dump's
@@ -715,15 +721,19 @@ def test_the_gh_origin_installed_matches_the_repo() -> None:
         assert installed.read_bytes() == ours.read_bytes(), installed
 
 
-def test_unit_scripts_are_absolute_so_the_restarter_scan_can_read_them() -> None:
-    """patching-hosts follows an Exec line's script one level deep, but only by
-    an absolute path. A relative one is unreadable: each timer service turns
-    into ``restarters:unread:``, and every unit whose ``OnFailure=`` runs
-    ``unit-failure@`` into an undeclared ``restarter:`` (#311). The program
-    itself too: a bare ``infra/x.sh`` is the same unreadable script (#256)."""
-    for unit in sorted(INFRA.glob("*.service")):
+# `/bin/sh -c` only as the release wrapper: any other inline script is one
+# neither the restarter scan nor the test above reads.
+WRAPPER = (
+    '/bin/sh -c \'r=$$(pwd -P); export PYTHONPATH="$$r/src"; exec "$$r/.venv/bin/$$0" "$$@"\' '
+)
+
+
+def test_every_unit_starts_through_the_wrapper_or_names_its_script() -> None:
+    for unit in sorted(DEPLOY.glob("address-validator*.service")):
+        if unit.name in MODULE_UNITS:
+            continue
         for line in re.findall(r"^ExecStart(?:Pre|Post)?=(.*)$", unit.read_text(), re.M):
-            words = line.lstrip("-@+!:").split()
-            assert words[0].startswith("/"), f"{unit.name}: {line}"
-            if words[0].endswith(("/python", "/python3")):
-                assert words[1].startswith("/"), f"{unit.name}: {line}"
+            command = line.lstrip("-@+!:")
+            assert command.startswith((WRAPPER, "/bin/bash infra/", "/usr/bin/logger ")), (
+                f"{unit.name}: {line}"
+            )

@@ -11,7 +11,7 @@ brute-force (the flaw that kept ``pattern_key`` out of the archive, #228).
 Key (#352): a root-only file, ``/etc/address-validator/audit-ip-hmac.key``
 (root:root, 0600), holding the hex key, at least 32 bytes
 (``openssl rand -hex 32``). It never enters an environment:
-``audit-archive.service`` hands it over by ``LoadCredential=`` (read from
+``address-validator-audit-archive.service`` hands it over by ``LoadCredential=`` (read from
 ``$CREDENTIALS_DIRECTORY``), and the hand-run tools take ``--key-file``. The
 API loads the same ``.env`` as the archiver, so a key there would sit in the
 API's ``/proc/<pid>/environ`` too. ``AUDIT_IP_HMAC_KEY`` in the environment is
@@ -93,7 +93,7 @@ if TYPE_CHECKING:
 
 KEY_ENV = "AUDIT_IP_HMAC_KEY"  # retired (#352): refused when set, never read
 KEY_ID_ENV = "AUDIT_IP_HMAC_KEY_ID"
-CREDENTIAL = "audit-ip-hmac.key"  # the LoadCredential= id in audit-archive.service
+CREDENTIAL = "audit-ip-hmac.key"  # the LoadCredential= id in the audit-archive unit
 KEY_FILE = "/etc/address-validator/audit-ip-hmac.key"  # root:root 0600
 CREDENTIALS_DIR_ENV = "CREDENTIALS_DIRECTORY"
 MIN_KEY_BYTES = 32
@@ -145,8 +145,9 @@ def _key_source(environ: Mapping[str, str], key_file: str | None) -> tuple[Path,
     cred_dir = environ.get(CREDENTIALS_DIR_ENV, "").strip()
     if not cred_dir:
         msg = (
-            f"no key: run under audit-archive.service (LoadCredential={CREDENTIAL}) "
-            f"or pass --key-file <(sudo cat {KEY_FILE}); refusing to archive raw IPs"
+            "no key: run under address-validator-audit-archive.service "
+            f"(LoadCredential={CREDENTIAL}) or pass --key-file <(sudo cat {KEY_FILE}); "
+            "refusing to archive raw IPs"
         )
         raise KeyConfigError(msg)
     return Path(cred_dir) / CREDENTIAL, f"credential {CREDENTIAL}"

@@ -8,11 +8,13 @@ the needrestart drop-in and the other apt pins.
 The image masks the apt timers. Patching is a weekly run, Tuesdays 15:15–23:30
 UTC, under the vendored `patching-hosts` skill (GH #311); its knob
 `.skills/patching-hosts` holds the window, datastore, callers, exceptions and the
-recovery check (`infra/patching_recovery_check.py`), pinned by
-`tests/unit/test_patching_knob.py`.
+recovery check (`infra/patching_recovery_check.py`, run from the live release),
+pinned by `tests/unit/test_patching_knob.py`. A patch run reads the knob from the
+main checkout; the hourly patch-due check and the daily report read the release's
+([TIMERS.md](TIMERS.md)), so a knob change reaches those two at the next deploy.
 
 apt's needrestart hook runs `needrestart -m u`, which Ubuntu turns into *automatic*
-restarts unless `$nrconf{restart}` is set. `infra/needrestart.conf.d/address-validator.conf`
+restarts unless `$nrconf{restart}` is set. `deploy/needrestart.conf.d/address-validator.conf`
 sets `'l'`, so an apply only lists what needs restarting and the restarts happen
 in a window, under the owner's approval.
 
@@ -33,9 +35,9 @@ merge on green can't run. Only agent sessions and the skills' scripts use `gh`,
 so an upgrade restarts nothing.
 
 ```bash
-sudo install -m 644 infra/apt-keyrings/githubcli-archive-keyring.asc /etc/apt/keyrings/
-sudo install -m 644 infra/apt-preferences.d/github-cli /etc/apt/preferences.d/
-sudo install -m 644 infra/apt-sources.d/github-cli.sources /etc/apt/sources.list.d/
+sudo install -m 644 deploy/apt-keyrings/githubcli-archive-keyring.asc /etc/apt/keyrings/
+sudo install -m 644 deploy/apt-preferences.d/github-cli /etc/apt/preferences.d/
+sudo install -m 644 deploy/apt-sources.d/github-cli.sources /etc/apt/sources.list.d/
 sudo apt-get update
 apt-cache policy gh       # candidate from cli.github.com, at 600
 apt-get install -s gh     # 1 upgraded, 0 removed

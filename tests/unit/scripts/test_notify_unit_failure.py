@@ -31,7 +31,8 @@ MONITOR_ENV = {
     "MONITOR_EXIT_STATUS": "1",
     "MONITOR_INVOCATION_ID": "9fa5068adc894cab830dcd62dc49a77b",
 }
-UNIT = "audit-archive.service"
+UNIT = "address-validator-audit-archive.service"
+DEPLOY = Path(nuf.__file__).parents[1] / "deploy"
 
 
 class FakeClient:
@@ -400,7 +401,7 @@ def test_main_stalled_notifier_is_bounded(monkeypatch, no_journal, caplog):
 
 def test_run_budget_fits_inside_unit_timeout():
     """journalctl (10s) + the run budget must land before systemd's TimeoutStartSec=."""
-    unit = (Path(nuf.__file__).parent / "unit-failure@.service").read_text()
+    unit = (DEPLOY / "address-validator-unit-failure@.service").read_text()
     (line,) = [ln for ln in unit.splitlines() if ln.startswith("TimeoutStartSec=")]
     assert int(line.split("=")[1]) > 10 + nuf.RUN_BUDGET_SECONDS
 

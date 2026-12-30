@@ -58,7 +58,6 @@ docs/SOCRATICODE.md :: makes E hold. Do not drop it from AGENTS.md without reope
 # point at DEPLOYMENT.md content that did NOT move (Server lifecycle, and the two
 # worktree rationale sections the doctor/venv-knob messages cite), or — the
 # session-pin test — already read the moved section from its new doc.
-docs/HOST-MEMORY.md :: `Service unit change` row under [Server lifecycle](DEPLOYMENT.md#server-lifecycle)
 tests/unit/test_doctor_escape_hatch.py :: "See docs/DEPLOYMENT.md -> 'Why `bash .skills/doctor.sh` is the other half'."
 tests/unit/test_worktree_venv_knob.py :: "See docs/DEPLOYMENT.md -> 'Why `none` and not `link`' (GH #201)."
 tests/unit/test_worktree_venv_knob.py :: "see docs/DEPLOYMENT.md (GH #201)."
@@ -79,8 +78,7 @@ docs/SKILLS.md :: as in the dev-server URL `AGENTS.md` documents
 # new annex's pointer back to its parent.
 docs/SKILLS.md :: 3900 the companion ([DEPLOYMENT.md](DEPLOYMENT.md) → Port map)
 docs/TIMERS.md :: Split out of [DEPLOYMENT.md](DEPLOYMENT.md), which keeps the service unit
-infra/apt-preferences.d/address-validator :: Install: docs/DEPLOYMENT.md.
-infra/install-units.sh :: (docs/DEPLOYMENT.md: unit file and code must move together)
+deploy/apt-preferences.d/address-validator :: Install: docs/DEPLOYMENT.md.
 tests/unit/test_patching_knob.py :: not installed yet (docs/DEPLOYMENT.md)
 docs/SENSITIVE-AREAS-INFRA.md :: Application code: [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md)
 docs/SOCRATICODE.md :: dropped and [SENSITIVE-AREAS.md](SENSITIVE-AREAS.md) records as a read-time

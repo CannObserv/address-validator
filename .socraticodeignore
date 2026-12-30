@@ -78,5 +78,5 @@ src/address_validator/static/admin/css/tailwind.css
 !scripts/build/
 
 # NOT decided here: which extensions and dotfiles the walk admits is server env
-# (EXTRA_EXTENSIONS, set for the infra/ units; INCLUDE_DOT_FILES, not set).
+# (EXTRA_EXTENSIONS, set for the deploy/ units; INCLUDE_DOT_FILES, not set).
 # See docs/SOCRATICODE.md -> "Beyond the built-in extensions".

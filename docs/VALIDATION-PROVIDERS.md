@@ -21,7 +21,7 @@
 | `AUDIT_ARCHIVE_BUCKET` | GCS bucket name | — | Required for archival |
 | `AUDIT_ARCHIVE_PREFIX` | string | `audit/` | GCS key prefix for archived rows |
 | `AUDIT_IP_HMAC_KEY_ID` | `[A-Za-z0-9._-]{1,32}` | — | Required by the archiver; stamped on every archived row as `client_ip_key_id` (#233). The key itself is not an env var: `/etc/address-validator/audit-ip-hmac.key` (root, 0600) via `LoadCredential=`, and `AUDIT_IP_HMAC_KEY` set anywhere is refused (#352). Rotation/shredding: `infra/audit_ip_hmac.py` |
-| `CUSTOM_MODEL_PATH` | absolute path | — | Path to `.crfsuite` model file; unset = bundled usaddress model |
+| `CUSTOM_MODEL_PATH` | path relative to the release | — | `src/address_validator/custom_model/usaddr-custom.crfsuite` in production; the deploy refuses an absolute one. Unset = bundled usaddress model |
 
 ## DPV status mapping
 
@@ -125,7 +125,7 @@ to Google shows as `google`) within ~1%. No rate limits are published.
 
 The TTL is checked against `validated_addresses.validated_at`, which records when a live provider last returned and stored this canonical result. This timestamp is **not** refreshed by cache hits — a frequently-queried entry still expires after `VALIDATION_CACHE_TTL_DAYS` days.
 
-The TTL is enforced both at lookup time (expired rows treated as a miss) and by the daily `cache-sweep` timer, which physically deletes rows older than this window (`infra/sweep_cache.py`). Set to `0` to disable expiry and sweeping entirely.
+The TTL is enforced both at lookup time (expired rows treated as a miss) and by the daily `address-validator-cache-sweep` timer, which physically deletes rows older than this window (`infra/sweep_cache.py`). Set to `0` to disable expiry and sweeping entirely.
 
 ## Pipeline-version invalidation (#145)
 

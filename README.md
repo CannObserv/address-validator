@@ -226,12 +226,13 @@ loggers through the same JSON formatter the app uses, so every line on stdout
 has the same `{timestamp, level, logger, message, request_id}` shape.  Omit it
 and uvicorn's lines fall back to plain text alongside the JSON app records.
 `PYTHONPATH=src` is required for both the app import and `--log-config`'s
-`"()"` factory reference (the systemd unit sets it via `Environment=`).
+`"()"` factory reference (the systemd unit sets it from its release).
 Set `LOG_LEVEL=DEBUG` to raise app-logger verbosity — uvicorn's `--log-level`
 flag does not reach app loggers.  See [`docs/LOGGING.md`](docs/LOGGING.md).
 
-A systemd unit file (`infra/address-validator.service`) is included for
-persistent deployment.  The API key is stored in
+In production, systemd runs a release that `scripts/deploy.sh` built from one
+commit on `main` (`deploy/address-validator.service`), never a checkout.  See
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#deploying).  The API key is stored in
 `/etc/address-validator/.env` and loaded via `EnvironmentFile=`.
 
 ## Project Structure
@@ -279,9 +280,12 @@ src/address_validator/
   canada_post_data/            # Canada Post lookup tables (provinces, suffixes, directionals)
 alembic/                       # Database migrations
 docs/                          # Architecture docs, USPS/ISO research, design plans
-infra/                         # systemd units, timers and their scripts (audit archive, cache sweep, unit-failure → notifier)
+deploy/                        # systemd units and timers, and the host's config files
+infra/                         # The scripts those units run (backup, audit archive, cache sweep, unit-failure → notifier)
 openapi.json                   # Committed OpenAPI schema — pinned API contract, drift-tested (#276)
 scripts/
+  deploy.sh                    # The release deploy: build, check, switch, verify, or switch back
+  deploy_hooks.sh              # This repo's settings and checks for it
   export_openapi.py            # Regenerates openapi.json from the app
   build/                       # Tailwind CLI build and pre-commit hook
   db/                          # DB maintenance and one-time migration scripts
@@ -289,6 +293,7 @@ scripts/
 tests/
   unit/                        # Unit tests
   integration/                 # Integration tests (HTTP endpoints)
+  deploy/                      # Unit invariants, and the deploy run on a throwaway host
   js/                          # Vitest + jsdom tests for admin JS
 training/                      # Per-batch training artifacts and upstream usaddress data
 skills/                        # local skill overrides and symlinks into skills-vendor/

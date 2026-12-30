@@ -46,7 +46,7 @@ env:
 
 jobs:
   # pre-commit's own definition over every file: ruff, ruff format,
-  # shellcheck, the three tests/shell sandbox rigs, the Tailwind rebuild (a
+  # shellcheck, the two tests/shell sandbox rigs, the Tailwind rebuild (a
   # byte difference from the committed CSS fails it), ESLint and Prettier.
   # vitest is no hook, so it runs here as its own step. So does the admin
   # announcement guard (#521), which needs `npm ci`'s jsdom and no Postgres.

@@ -7,7 +7,7 @@ session, and the service's ``OOMScoreAdjust=-500`` puts it behind every session
 process. (Until then they inherited -1000, an ``exe-init`` build bug, #238, and
 no killer could pick one.) A dry run on 2026-09-24 showed stock earlyoom taking
 libpostal first, the process ``docs/HOST-MEMORY.md`` ranks first to lose, but
-postgres fifth. So it is kept, and ``infra/earlyoom.default`` sets the order
+postgres fifth. So it is kept, and ``deploy/earlyoom.default`` sets the order
 with ``--prefer``/``--avoid`` rather than leaving it to RSS. Re-run at 0 on
 2026-12-09 it still takes libpostal first; ``--prefer`` then names the session's
 own processes, so the second pick is the heaviest of them, not the user's
@@ -47,8 +47,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONFIG = REPO_ROOT / "infra" / "earlyoom.default"
-SERVICE_UNIT = REPO_ROOT / "infra" / "address-validator.service"
+CONFIG = REPO_ROOT / "deploy" / "earlyoom.default"
+SERVICE_UNIT = REPO_ROOT / "deploy" / "address-validator.service"
 INSTALLED = Path("/etc/default/earlyoom")
 HOST = "address-validator"
 
@@ -129,9 +129,11 @@ def _flag(name: str) -> str:
 
 def _service_comm() -> str:
     unit = SERVICE_UNIT.read_text(encoding="utf-8")
-    exec_start = re.search(r"^ExecStart=(\S+)", unit, re.MULTILINE)
-    assert exec_start, f"{SERVICE_UNIT.name} has no ExecStart="
-    return Path(exec_start.group(1)).name[:COMM_LEN]
+    # The wrapper execs `.venv/bin/$0`, and $0 is the first word after its script.
+    # An entry point's comm is its own name; `python -m uvicorn` would read "python".
+    exec_start = re.search(r"^ExecStart=/bin/sh -c '[^']*' (\S+)", unit, re.MULTILINE)
+    assert exec_start, f"{SERVICE_UNIT.name}'s ExecStart= is not the release wrapper"
+    return exec_start.group(1)[:COMM_LEN]
 
 
 def test_every_regex_reaches_earlyoom_as_one_argument() -> None:
@@ -320,13 +322,13 @@ def test_no_session_ancestor_is_none(tmp_path: Path, comm: str, cgroup: str) -> 
 
 @on_the_host
 def test_the_running_daemon_has_this_files_arguments() -> None:
-    install = f"sudo cp infra/{CONFIG.name} {INSTALLED} && sudo systemctl restart earlyoom"
+    install = f"sudo cp deploy/{CONFIG.name} {INSTALLED} && sudo systemctl restart earlyoom"
     assert INSTALLED.is_file(), (
         f"{INSTALLED} is missing — earlyoom is not installed here: "
         f"sudo apt-get install -y earlyoom && {install}"
     )
     assert INSTALLED.read_text(encoding="utf-8") == CONFIG.read_text(encoding="utf-8"), (
-        f"{INSTALLED} differs from infra/{CONFIG.name}: {install}"
+        f"{INSTALLED} differs from deploy/{CONFIG.name}: {install}"
     )
     pid = subprocess.run(
         ["systemctl", "show", "earlyoom", "-p", "MainPID", "--value"],

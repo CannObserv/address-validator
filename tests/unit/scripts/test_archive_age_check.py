@@ -42,6 +42,7 @@ NOTIFIER_ENV = {
     "NOTIFIER_ARCHIVE_AGE_TEMPLATE_ID": "01ARCHIVEAGE000000000000000",
     "NOTIFIER_UNIT_FAILURE_CHANNEL_IDS": "01CHANNELA0000000000000000,01CHANNELB0000000000000000",
 }
+DEPLOY = Path(aac.__file__).parents[1] / "deploy"
 TEMPLATE = json.loads((Path(aac.__file__).parent / "notifier" / "archive-age.json").read_text())
 
 
@@ -227,7 +228,7 @@ async def test_breach_with_incomplete_notifier_config_is_journal_only(db: AsyncE
 async def test_breach_that_reaches_no_channel_exits_1(
     db: AsyncEngine, caplog, fake_kwargs, unexpected
 ):
-    """The breach WARNING stands, and unit-failure@ reports the run (#249).
+    """The breach WARNING stands, and OnFailure= reports the run (#249).
 
     Only an unknown failure is reported as unexpected: an unreachable notifier
     is an expected one.
@@ -317,7 +318,7 @@ def test_check_sends_every_variable_the_template_requires():
 
 
 def test_run_budget_fits_inside_unit_timeout():
-    unit = (Path(aac.__file__).parent / "archive-age-check.service").read_text()
+    unit = (DEPLOY / "address-validator-archive-age-check.service").read_text()
     (line,) = [ln for ln in unit.splitlines() if ln.startswith("TimeoutStartSec=")]
     # DB connect + query (asyncpg's 60s connect timeout) + the notifier budget.
     assert int(line.split("=")[1]) > 60 + aac.RUN_BUDGET_SECONDS
@@ -332,8 +333,8 @@ def test_retention_default_is_the_archivers():
 
 def test_unit_runs_after_the_archiver():
     """Persistent timers catching up at boot must not race (CR 1)."""
-    unit = (Path(aac.__file__).parent / "archive-age-check.service").read_text()
-    assert "After=audit-archive.service" in unit.splitlines()
+    unit = (DEPLOY / "address-validator-archive-age-check.service").read_text()
+    assert "After=address-validator-audit-archive.service" in unit.splitlines()
 
 
 @pytest.mark.parametrize("raw", ["-1", "-90"])

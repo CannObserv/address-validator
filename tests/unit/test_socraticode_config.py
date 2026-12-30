@@ -55,24 +55,24 @@ COLLECTION_PREFIX = "QDRANT_COLLECTION_PREFIX"
 BRANCH_AWARE = "SOCRATICODE_BRANCH_AWARE"
 
 #: What the code index walks beyond the server's built-in extension set: the
-#: systemd units, timers and drop-ins under infra/, where schedules and memory
+#: systemd units, timers and drop-ins under deploy/, where schedules and memory
 #: limits are actually declared. There is no per-project file for this (only
 #: ``projectId`` is read from .socraticode.json), so it rides the env block.
 #: Every launcher must carry it: a server walking without it sees these files
 #: as deleted and ``codebase_update`` prunes them (docs/SOCRATICODE.md).
 EXTRA_EXTENSIONS = ".service,.timer,.conf,.default"
 
-#: The built-in extensions infra/ uses (constants.js SUPPORTED_EXTENSIONS).
+#: The built-in extensions infra/ and deploy/ use (constants.js SUPPORTED_EXTENSIONS).
 INFRA_BUILTIN_SUFFIXES = {".py", ".sh", ".json"}
 
-#: Tracked infra/ files the index cannot see: apt preferences have no extension
+#: Tracked files there the index cannot see: apt preferences have no extension
 #: to name, and the server's content detection does not recognise them. The gh
 #: origin's key and one-stanza source (#489) are nothing to search for.
 INFRA_UNINDEXED = {
-    "infra/apt-keyrings/githubcli-archive-keyring.asc",
-    "infra/apt-preferences.d/address-validator",
-    "infra/apt-preferences.d/github-cli",
-    "infra/apt-sources.d/github-cli.sources",
+    "deploy/apt-keyrings/githubcli-archive-keyring.asc",
+    "deploy/apt-preferences.d/address-validator",
+    "deploy/apt-preferences.d/github-cli",
+    "deploy/apt-sources.d/github-cli.sources",
 }
 
 #: Everywhere a variable could reach the MCP server's environment on this host.
@@ -165,7 +165,7 @@ def test_env_block_points_at_co_index(env):
         assert env.get(key) == want, f"settings.json env.{key}={env.get(key)!r}, want {want!r}"
 
 
-def test_env_block_indexes_the_infra_units(env):
+def test_env_block_indexes_the_units(env):
     """Compared whole: the server lowercases and splits it, nothing validates it."""
     assert env.get("EXTRA_EXTENSIONS") == EXTRA_EXTENSIONS
 
@@ -177,7 +177,11 @@ def test_every_infra_file_is_indexed_or_named():
     extension to EXTRA_EXTENSIONS, or name the file in INFRA_UNINDEXED.
     """
     tracked = subprocess.run(
-        ["git", "ls-files", "infra"], check=True, capture_output=True, text=True, cwd=REPO_ROOT
+        ["git", "ls-files", "infra", "deploy"],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
     ).stdout.split()
     indexed = INFRA_BUILTIN_SUFFIXES | set(EXTRA_EXTENSIONS.split(","))
     unseen = {f for f in tracked if Path(f).suffix.lower() not in indexed}

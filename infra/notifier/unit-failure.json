@@ -14,7 +14,7 @@
     "additionalProperties": true
   },
   "sample_variables": {
-    "unit": "audit-archive.service",
+    "unit": "address-validator-audit-archive.service",
     "result": "exit-code (exited=1)",
     "host": "address-validator",
     "journal_tail": "2026-09-29T04:00:03+0000 address-validator python[1234]: ERROR: GCS upload failed for audit_log/2026-08-30.parquet"

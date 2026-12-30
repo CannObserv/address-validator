@@ -11,13 +11,12 @@ modes are silent. Pinned here, ported from wslcb-licensing-tracker's
   (243/CREDENTIALS → ``OnFailure=``) and miss its check-in;
 - no ``EnvironmentFile=``: ``/etc/address-validator/.env`` holds the API's
   secrets, none of which this needs;
-- an empty ``/home`` with only the checkout bound back, read-only, and a venv
-  interpreter outside ``/home`` (a uv-managed one would be hidden, 203/EXEC);
+- no ``/home`` at all: the code and the venv are the release's, under ``/srv``;
 - 02:30 UTC, finishing by its timeout before the 03:00 archive deletes rows,
   and a co-status grace that outlasts the timeout (a killed run can't check in).
 
 Quiet-range placement is ``test_patching_knob.py``'s; ``OnFailure=`` is
-``test_unit_failure_hooks.py``'s; installed-copy drift is ``install-units.sh --check``'s.
+``test_unit_failure_hooks.py``'s; installed-copy drift is ``tests/deploy/test_deploy_units.py``'s.
 """
 
 from __future__ import annotations
@@ -29,13 +28,12 @@ import pytest
 import status_checkin as sc
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-INFRA = REPO_ROOT / "infra"
-SERVICE = INFRA / "address-validator-backup.service"
-TIMER = INFRA / "address-validator-backup.timer"
-ARCHIVE_TIMER = INFRA / "audit-archive.timer"
+DEPLOY = REPO_ROOT / "deploy"
+SERVICE = DEPLOY / "address-validator-backup.service"
+TIMER = DEPLOY / "address-validator-backup.timer"
+ARCHIVE_TIMER = DEPLOY / "address-validator-audit-archive.timer"
 ROLE_SQL = REPO_ROOT / "scripts" / "db" / "setup-backup-role.sql"
 RECOVERY = REPO_ROOT / "docs" / "RECOVERY.md"
-CHECKOUT = "/home/exedev/address-validator"
 ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 
 
@@ -99,7 +97,6 @@ def test_keys_are_credentials_with_no_fallback(service):
 def test_no_env_file_and_the_secret_files_are_hidden(service):
     assert "EnvironmentFile" not in service
     assert "/etc/address-validator" in service["InaccessiblePaths"]
-    assert f"-{CHECKOUT}/.env" in service["InaccessiblePaths"]
 
 
 def test_configuration(service):
@@ -107,14 +104,12 @@ def test_configuration(service):
     assert env["BACKUP_BUCKET"] == "co-address-validator-backup"
     assert env["BACKUP_CHECKIN_BASE_URL"] == "http://status:9000"
     assert env["BACKUP_MONITOR_ID"] == "" or ULID.fullmatch(env["BACKUP_MONITOR_ID"])
-    assert env["PYTHONPATH"] == f"{CHECKOUT}/src"
 
 
 def test_sandbox(service):
     assert service["ProtectSystem"] == ["strict"]
-    assert service["ProtectHome"] == ["tmpfs"]
-    assert service["BindReadOnlyPaths"] == [CHECKOUT]
-    assert service["WorkingDirectory"] == [CHECKOUT]
+    assert service["ProtectHome"] == ["yes"]
+    assert "BindReadOnlyPaths" not in service
     assert service["PrivateTmp"] == ["yes"]
     assert service["Type"] == ["oneshot"]
     assert service["MemoryMax"]
@@ -122,15 +117,9 @@ def test_sandbox(service):
 
 def test_runs_the_venv_python_not_uv(service):
     """uv wants a writable cache and may sync; the sandbox refuses both."""
-    assert service["ExecStart"] == [f"{CHECKOUT}/.venv/bin/python {CHECKOUT}/infra/backup_db.py"]
-
-
-def test_venv_python_resolves_outside_home():
-    python = Path(CHECKOUT) / ".venv" / "bin" / "python"
-    if not python.exists():
-        pytest.skip("no production venv on this host")
-    target = python.resolve()
-    assert not target.is_relative_to("/home") or target.is_relative_to(CHECKOUT)
+    (command,) = service["ExecStart"]
+    assert command.endswith(" python infra/backup_db.py")
+    assert "/.venv/bin/$$0" in command
 
 
 def test_ordered_after_postgres_and_the_tailnet_without_binding():

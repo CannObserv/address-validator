@@ -2,7 +2,7 @@
 
 The Feb-2026 exeuntu image masked ``systemd-journal-flush.service``, so journald
 stayed in ``/run`` despite ``Storage=persistent`` and the 2026-09-29 reboot lost
-51 days. ``infra/journald.conf.d/address-validator.conf`` tracks the setting and
+51 days. ``deploy/journald.conf.d/address-validator.conf`` tracks the setting and
 the cap; the host checks catch a re-mask (a rebuild from that image) and an
 installed copy that drifted. They run only on the host, and skip there until the
 drop-in is installed.
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DROPIN = REPO_ROOT / "infra" / "journald.conf.d" / "address-validator.conf"
+DROPIN = REPO_ROOT / "deploy" / "journald.conf.d" / "address-validator.conf"
 INSTALLED = Path("/etc/systemd/journald.conf.d/address-validator.conf")
 HOST = "address-validator"
 # gregoryfoster/skills#425's cohort drop-in sets the same; it sorts last and wins.
@@ -47,8 +47,8 @@ def test_the_drop_in_sets_persistent_storage_and_the_cap_only() -> None:
 @installed
 def test_the_installed_copy_matches_the_tracked_one() -> None:
     assert INSTALLED.read_text(encoding="utf-8") == DROPIN.read_text(encoding="utf-8"), (
-        f"{INSTALLED} differs from infra/journald.conf.d/{DROPIN.name}: "
-        f"sudo install -m 644 infra/journald.conf.d/{DROPIN.name} {INSTALLED.parent}/"
+        f"{INSTALLED} differs from deploy/journald.conf.d/{DROPIN.name}: "
+        f"sudo install -m 644 deploy/journald.conf.d/{DROPIN.name} {INSTALLED.parent}/"
     )
 
 

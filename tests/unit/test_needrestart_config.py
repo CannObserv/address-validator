@@ -7,7 +7,7 @@ stock state. Postgres maps libc6, libssl3t64, libxml2 and libsystemd0, and the
 service and libpostal's Docker daemon sit on the same libraries, so a security
 apply would restart all three mid-apply, outside the owner's window, with
 power-map falling back to unstandardized writes for the duration.
-``infra/needrestart.conf.d/address-validator.conf`` sets ``'l'``, so the hook only
+``deploy/needrestart.conf.d/address-validator.conf`` sets ``'l'``, so the hook only
 lists. Maintainer scripts are beyond its reach: postgresql-16 and containerd
 restart themselves.
 
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DROPIN = REPO_ROOT / "infra" / "needrestart.conf.d" / "address-validator.conf"
+DROPIN = REPO_ROOT / "deploy" / "needrestart.conf.d" / "address-validator.conf"
 INSTALLED = Path("/etc/needrestart/conf.d/address-validator.conf")
 MAIN_CONF = Path("/etc/needrestart/needrestart.conf")
 HOST = "address-validator"
@@ -70,8 +70,8 @@ def test_the_installed_copy_matches_the_tracked_one() -> None:
     if not INSTALLED.exists():
         pytest.skip(f"{INSTALLED} not installed yet")
     assert INSTALLED.read_text(encoding="utf-8") == DROPIN.read_text(encoding="utf-8"), (
-        f"{INSTALLED} differs from infra/needrestart.conf.d/{DROPIN.name}: "
-        f"sudo install -m 644 infra/needrestart.conf.d/{DROPIN.name} {INSTALLED.parent}/"
+        f"{INSTALLED} differs from deploy/needrestart.conf.d/{DROPIN.name}: "
+        f"sudo install -m 644 deploy/needrestart.conf.d/{DROPIN.name} {INSTALLED.parent}/"
     )
 
 

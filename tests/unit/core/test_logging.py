@@ -49,7 +49,7 @@ from address_validator.middleware.request_id import _request_id_var
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 LOG_CONFIG_PATH = _REPO_ROOT / "src/address_validator/core/log_config.json"
-SERVICE_UNIT_PATH = _REPO_ROOT / "infra/address-validator.service"
+SERVICE_UNIT_PATH = _REPO_ROOT / "deploy/address-validator.service"
 
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 

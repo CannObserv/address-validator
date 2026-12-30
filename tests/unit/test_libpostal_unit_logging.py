@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-UNIT = Path(__file__).resolve().parents[2] / "infra" / "libpostal.service"
+UNIT = Path(__file__).resolve().parents[2] / "deploy" / "libpostal.service"
 
 
 def _service_settings() -> dict[str, str]:

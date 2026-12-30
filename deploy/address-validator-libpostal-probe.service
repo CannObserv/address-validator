@@ -2,17 +2,18 @@
 Description=libpostal liveness probe: alert when the sidecar runs but doesn't answer (#256)
 # Exits 1 once per outage, on the run that reaches the miss threshold; the
 # rule and its sizing are in the script's header.
-OnFailure=unit-failure@%n.service
+OnFailure=address-validator-unit-failure@%n.service
 
 [Service]
 Type=oneshot
 User=exedev
-# Keeps `journalctl -t libpostal-probe`
+WorkingDirectory=/srv/address-validator/live
+# The tag is older than the unit's name: `journalctl -t libpostal-probe`
 SyslogIdentifier=libpostal-probe
 # The miss counter: kept between runs, cleared by a reboot (/run is tmpfs)
-RuntimeDirectory=libpostal-probe
+RuntimeDirectory=address-validator-libpostal-probe
 RuntimeDirectoryPreserve=yes
-ExecStart=/home/exedev/address-validator/infra/libpostal-probe.sh
+ExecStart=/bin/bash infra/libpostal-probe.sh
 # curl is bounded at 5s; a hung run must not outlast the 2-minute interval (#249).
 TimeoutStartSec=30
 # No swap on this host (#228). Measured cgroup peak 0.3-1.6 MB (docs/HOST-MEMORY.md);

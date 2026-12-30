@@ -1,3 +1,5 @@
+# A host unit, not a release's: installed by hand, and compared after every
+# deploy (HOST_CONFIGS in scripts/deploy_hooks.sh; docs/DEPLOYMENT.md).
 [Unit]
 Description=libpostal address parsing service (pelias/libpostal-service)
 Documentation=https://github.com/pelias/libpostal-service
@@ -8,7 +10,7 @@ Requires=docker.service
 # affects /api/v2/health's HTTP status. A clean stop exits 0 (verified
 # 2026-09-30), so a deliberate stop or reboot does not alert. Recover with
 #   sudo systemctl reset-failed libpostal && sudo systemctl start libpostal
-OnFailure=unit-failure@%n.service
+OnFailure=address-validator-unit-failure@%n.service
 StartLimitIntervalSec=600
 StartLimitBurst=5
 
@@ -23,7 +25,7 @@ TimeoutStartSec=120
 # drops Docker's json-file copy; the attached CLI still streams stdout here, so
 # StandardOutput=null drops the journal copy. stderr carries the server's
 # ERROR/FATAL lines and docker's own errors, so it stays. Lost with stdout:
-# "STATUS listening on 0.0.0.0:4400"; liveness is libpostal-probe's job (#256).
+# "STATUS listening on 0.0.0.0:4400"; liveness is address-validator-libpostal-probe's (#256).
 # `docker logs libpostal` has nothing to show. To see the server's output, run
 # the image in a throwaway container -- never `docker exec` the server binary in
 # this one: its init loads the model, and a second copy OOMs --memory (#328).

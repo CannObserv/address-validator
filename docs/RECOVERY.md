@@ -20,12 +20,12 @@ archive, and the cohort keeps a flat 30 days. Drill results go in the
 | **Verified** | `pg_restore --list` finds a data section for `alembic_version` and every table `db/tables.py` mirrors; `pg_dump` is the server's major version; `pg_restore --file=/dev/null` reads it through |
 | **RPO** | 24 h. Lost since the dump: audit rows and training candidates (gone); validations (re-run at the usual USPS/Google quota cost) |
 
-`infra/address-validator-backup.timer` runs `infra/backup_db.py` daily at
+`deploy/address-validator-backup.timer` runs `infra/backup_db.py` daily at
 **02:30 UTC** as `address-validator-backup.service`. That is before the 03:00
-`audit-archive` deletes expired rows, so each dump still holds them, and the
+`address-validator-audit-archive` deletes expired rows, so each dump still holds them, and the
 unit's 15-minute timeout ends any run by 02:45. The patching knob's quiet range
 starts at 02:30 to cover it. A failed run fails the unit
-(`OnFailure=unit-failure@`) and checks in `alert`; a good one checks in `ok`.
+(`OnFailure=`) and checks in `alert`; a good one checks in `ok`.
 
 **Why create-only.** The service account holds `objectCreator` + `objectViewer`
 on its bucket and nothing else: no overwrite, no delete. A compromised host
@@ -33,8 +33,8 @@ can't erase its history; retention belongs to the bucket. `objectViewer` lets
 the restore use the same key.
 
 **Why no credential.** The unit runs as its own `DynamicUser=`,
-`address_validator_backup`, with no capabilities, in an empty `/home` with only
-the checkout bound back read-only. `pg_dump` reaches the role of the same name
+`address_validator_backup`, with no capabilities and no `/home`; its code is
+the root-owned release. `pg_dump` reaches the role of the same name
 by peer auth (`pg_hba.conf`: `local all all peer`). That role holds
 `pg_read_all_data` and nothing else. The GCS key arrives by `LoadCredential=`,
 and `backup_db.py` refuses a `GOOGLE_APPLICATION_CREDENTIALS` outside the run's
@@ -203,12 +203,10 @@ sudo install -m 0600 -o root -g root address-validator-backup.json /etc/address-
 shred -u address-validator-backup.json
 ```
 
-**Then the units**, after the merge, from the main checkout. Start one run by
-hand, and enable the timer only once it succeeds:
+**Then the units**: the [deploy](DEPLOYMENT.md#deploying) installs them. Start one
+run by hand, and enable the timer only once it succeeds:
 
 ```bash
-sudo infra/install-units.sh address-validator-backup.service address-validator-backup.timer
-infra/install-units.sh --check && systemd-analyze verify infra/address-validator-backup.{service,timer}
 # start without waiting, and sample the cgroup's memory peak while it runs (no swap, #228)
 sudo systemctl start --no-block address-validator-backup.service
 while [ "$(systemctl show -p ActiveState --value address-validator-backup.service)" = activating ]; do
@@ -224,7 +222,7 @@ reach the journal (#354): read `Result`/`ExecMainStatus`. Record the memory
 peak in [HOST-MEMORY.md](HOST-MEMORY.md#reservations). Failures:
 
 - `243/CREDENTIALS`: a key file is missing.
-- `203/EXEC`: an interpreter the empty `/home` hides.
+- `203/EXEC`: an interpreter under `/home`, which the unit hides.
 - `FATAL: role "address_validator_backup" does not exist`: the role script
   hasn't run yet.
 - `not found, or not listable`: the bucket name, or a key without
