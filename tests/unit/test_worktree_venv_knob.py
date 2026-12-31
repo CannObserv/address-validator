@@ -1,8 +1,7 @@
 """Drift test for the `.skills/worktree_venv` opt-out (GH #201).
 
 On the service box the main checkout's ``.venv`` runs the operator's scripts:
-the restore, the patch run's helpers, and the units themselves if a move back
-from the releases is ever needed (#485). The ``link`` default of
+the restore, the audit tools, the model pipeline. The ``link`` default of
 ``worktree-create.sh`` would hand every worktree a symlink to it, and a
 ``uv sync`` in such a worktree *prunes* packages out from under them.
 

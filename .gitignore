@@ -11,7 +11,7 @@ htmlcov/
 scripts/build/bin/
 node_modules/
 .worktrees
-# machine-local: this checkout is a live service's WorkingDirectory (GH #201)
+# machine-local: the hand-run scripts use this checkout's venv (GH #201)
 /.skills/worktree_venv
 *.egg-info/
 .claude/worktrees/

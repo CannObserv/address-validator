@@ -1,6 +1,6 @@
 # earlyoom configuration for the address-validator host (GH #225, #465).
 #
-# Install: sudo cp infra/earlyoom.default /etc/default/earlyoom \
+# Install: sudo cp deploy/earlyoom.default /etc/default/earlyoom \
 #          && sudo systemctl restart earlyoom
 # Restart, never `enable --now`: that leaves an active daemon on the arguments
 # it started with. Verify: tests/unit/test_earlyoom_config.py (on the host).

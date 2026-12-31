@@ -2,7 +2,7 @@
 
 Per-module risk table. Read before touching any of these files.
 
-`infra/` (units, drop-ins, ops scripts) has its own table: [SENSITIVE-AREAS-INFRA.md](SENSITIVE-AREAS-INFRA.md).
+`deploy/` (units, drop-ins) and `infra/` (ops scripts) have their own table: [SENSITIVE-AREAS-INFRA.md](SENSITIVE-AREAS-INFRA.md).
 
 So do the admin dashboard (`routers/admin/`) and training batches (`services/training_batches.py`): [SENSITIVE-AREAS-ADMIN.md](SENSITIVE-AREAS-ADMIN.md).
 

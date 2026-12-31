@@ -339,7 +339,7 @@ def test_the_running_daemon_has_this_files_arguments() -> None:
     assert pid not in ("", "0"), "earlyoom is not running: sudo systemctl restart earlyoom"
     argv = [a.decode() for a in Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]]
     assert argv[1:] == _args(), (
-        f"earlyoom runs {argv[1:]}, not infra/{CONFIG.name}'s arguments. "
+        f"earlyoom runs {argv[1:]}, not deploy/{CONFIG.name}'s arguments. "
         "`enable --now` never restarts an active unit: sudo systemctl restart earlyoom"
     )
 

@@ -1,6 +1,6 @@
 # The GitHub CLI from GitHub's own apt repo (#489): Ubuntu's 2.45.0 is below the
-# v2.78.0 the shipping skill needs. Signed by infra/apt-keyrings/, scoped by
-# infra/apt-preferences.d/github-cli. Install all three: docs/PATCHING.md.
+# v2.78.0 the shipping skill needs. Signed by deploy/apt-keyrings/, scoped by
+# deploy/apt-preferences.d/github-cli. Install all three: docs/PATCHING.md.
 Types: deb
 URIs: https://cli.github.com/packages
 Suites: stable
