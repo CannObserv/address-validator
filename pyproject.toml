@@ -141,7 +141,9 @@ runtime_paths = [
     "scripts/deploy_drift.py",
     ".skills/patching-hosts",  # patching-hosts-due and -report read it from live
 ]
-# No `monitor` yet: until it is named here, a run checks and sends nothing.
+# co-address-validator-drift, tenant co-address-validator-live (CannObserv/status#247).
+# With it named, a run that has the key checks in.
+monitor = "01MB6EB1K80B85A3PWWGRBTKWX"
 # The anonymous hourly budget is shared with every cohort host behind one address.
 auth = "token"
 # The hooks' HOST_CONFIGS, in the same order.
