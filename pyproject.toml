@@ -80,7 +80,7 @@ line-length = 100
 target-version = "py312"
 exclude = [".venv", "skills-vendor"]
 # Installed by deploying-releases and checked by its sha256: a --fix would edit it (#485).
-extend-exclude = ["tests/deploy/deploy_harness.py"]
+extend-exclude = ["scripts/deploy_drift.py", "tests/deploy/deploy_harness.py"]
 
 [tool.ruff.lint]
 select = [
@@ -125,3 +125,54 @@ extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["address_validator"]
+
+# The hourly drift check's table (#485; deploying-releases' references/drift.md).
+# tests/deploy/test_deploy_drift.py holds it to the units, the hooks and the tree.
+[tool.deploying-releases.drift]
+repo = "CannObserv/address-validator"
+# What a release runs, so a merge there is waiting to be deployed. pyproject.toml
+# and uv.lock always count.
+runtime_paths = [
+    "src/*",
+    "alembic/*",
+    "alembic.ini",
+    "infra/*",
+    "deploy/*",
+    "scripts/deploy_drift.py",
+    ".skills/patching-hosts",  # patching-hosts-due and -report read it from live
+]
+# co-address-validator-drift, tenant co-address-validator-live (CannObserv/status#247).
+# With it named, a run that has the key checks in.
+monitor = "01MB6EB1K80B85A3PWWGRBTKWX"
+# The anonymous hourly budget is shared with every cohort host behind one address.
+auth = "token"
+# The hooks' HOST_CONFIGS, in the same order.
+host_configs = [
+    "libpostal.service=/etc/systemd/system/libpostal.service",
+    "60-address-validator-memory.conf=/etc/sysctl.d/60-address-validator-memory.conf",
+    "system-slice-memory.conf=/etc/systemd/system/system.slice.d/10-memory-reservation.conf",
+    "system-postgresql-slice-memory.conf=/etc/systemd/system/system-postgresql.slice.d/10-memory-reservation.conf",
+    "postgresql-memory.conf=/etc/systemd/system/postgresql@16-main.service.d/10-memory-reservation.conf",
+    "cannobserv-disk-gc-memory.conf=/etc/systemd/system/cannobserv-disk-gc.service.d/10-memory-cap.conf",
+    "cannobserv-disk-headroom-memory.conf=/etc/systemd/system/cannobserv-disk-headroom.service.d/10-memory-cap.conf",
+    "earlyoom.default=/etc/default/earlyoom",
+    "journald.conf.d/address-validator.conf=/etc/systemd/journald.conf.d/address-validator.conf",
+    "needrestart.conf.d/address-validator.conf=/etc/needrestart/conf.d/address-validator.conf",
+    "apt-preferences.d/address-validator=/etc/apt/preferences.d/address-validator",
+    "apt-preferences.d/github-cli=/etc/apt/preferences.d/github-cli",
+    "apt-sources.d/github-cli.sources=/etc/apt/sources.list.d/github-cli.sources",
+    "apt-keyrings/githubcli-archive-keyring.asc=/etc/apt/keyrings/githubcli-archive-keyring.asc",
+]
+
+# Every other directory in a release, and why production never runs it. Read by
+# the test alone. A new directory needs an entry here or in runtime_paths.
+[tool.deploying-releases.not_run]
+".claude" = "agent settings, hooks and skill links, read from a checkout"
+".github" = "CI and Dependabot"
+".skills" = "knobs the skills read from a checkout; patching-hosts alone counts, above"
+docs = "prose"
+scripts = "the deploy, CI, build and hand-run tools, run from a checkout; deploy_drift.py alone counts, above"
+skills = "agent skills, read from a checkout"
+skills-vendor = "the skills pin: bumped most days, so patching-hosts' two units may trail it until the next deploy (design, decision 6)"
+tests = "the suite"
+training = "training data and session notes; the model production loads is under src/"

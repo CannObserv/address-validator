@@ -12,6 +12,8 @@ sudo systemctl enable --now address-validator-libpostal-probe.timer    # every 2
 sudo systemctl enable --now address-validator-liveness.timer           # every 5 min: hung, degraded, VM down (#255)
 # 02:30 UTC backup (#240): role, key and one hand-started run first, docs/RECOVERY.md "Install and first run"
 sudo systemctl enable --now address-validator-backup.timer
+# hourly drift check (#485): its monitor, token and one test alert first, "Drift check" below
+sudo systemctl enable --now address-validator-drift.timer
 ```
 
 Rule, exit codes, limits: `infra/archive_age_check.py` docstring.
@@ -100,6 +102,56 @@ Runbook:
 - **Known limit:** the probe runs on this VM against localhost. The exe.dev
   proxy path and the tailnet hop to consumers (power-map) are not covered.
 
+**Drift check** (#485): hourly, `address-validator-drift.timer` asks GitHub how
+far the live release is behind `main` in code that runs, compares this host's
+units and host configs with that release, and checks in to a co-status monitor.
+It changes nothing. `scripts/deploy_drift.py` is deploying-releases', never edited
+here; its table is `pyproject.toml`'s `[tool.deploying-releases.drift]`. Every rule:
+the skill's `references/drift.md`.
+
+| Fault | Meaning | Do |
+|---|---|---|
+| `lag` | Code merged over 8 h ago isn't live | Deploy ([DEPLOYMENT.md](DEPLOYMENT.md#deploying)) |
+| `unit` | An installed unit isn't the release's, or has a `systemctl edit` drop-in | Put the change in `deploy/`, or deploy the live build again. A drop-in: remove it, `daemon-reload` |
+| `host_config` | A `deploy/` host config isn't installed as the release has it | Install it ([host configs](DEPLOYMENT.md#host-configs)) |
+| `unproved` | A deploy ended before proving its build | The command in the body |
+| `off_main`, `unstamped` | Live isn't a commit of `main`, or names none | Deploy |
+| *has stopped reporting* | Two runs in a row sent nothing: GitHub silent, no token or key, a broken run | This unit's journal |
+
+- **What counts as code** is `runtime_paths` in that table. Docs, tests and
+  `skills-vendor` don't. A new top-level directory fails
+  `tests/deploy/test_deploy_drift.py` until the table counts or excuses it.
+- **No `OnFailure=`:** one run without an answer from GitHub exits 1 and is no
+  fault. The monitor (3600 s + 5400 s grace) pages on the second.
+- **Token:** `/etc/address-validator/github-token` (root, 0400), a copy of the repo
+  `.env`'s `GH_TOKEN`. It can also write to the repo, so no other unit loads it.
+  **Rotating `GH_TOKEN` updates both.** Missing: exit 2, nothing asked.
+- **Key:** the tenant's `/etc/address-validator/status-checkin.key`, shared with
+  liveness and the backup.
+- **Before the first enable:** the token in place, the monitor's id in the table
+  and deployed. Then run it **without the key**, which sends nothing, until it
+  says `ok` with an empty `host`: a paused monitor still pages on an `alert`.
+
+  ```bash
+  L=/srv/address-validator/live; E=/etc/address-validator
+  sudo systemd-run --wait --pipe -p DynamicUser=yes -p WorkingDirectory=$L \
+    -p LoadCredential=github-token:$E/github-token \
+    $L/.venv/bin/python scripts/deploy_drift.py
+  ```
+
+  Next, in order: start the service once (the first `ok`), un-pause the monitor
+  within 2.5 h, send one alert, start the service again to clear it, enable the
+  timer. The alert is the command above with
+  `status-checkin-key:$E/status-checkin.key` as the credential and `--test-alert`.
+- **To keep a lag on purpose,** stop the timer **and** pause the monitor, as for
+  liveness above. To resume: enable the timer, start the service once, then
+  un-pause.
+
+```bash
+journalctl -t address-validator-drift -o cat -n 1 | jq '{kind, body, checkin}'
+sudo systemctl start address-validator-drift.service   # a check-in now
+```
+
 **Patch-due check** (#480): hourly at `:00:30`, `patching-hosts-due.timer`
 runs the vendored skill's `patch-due.sh` (`probe.sh --cadence-only`, ~0.05 s),
 and one full reading once a window has closed with no run on record. It checks
@@ -178,7 +230,7 @@ field the service refused (all exit 3); exit 4 is the service or the tailnet hop
 timer-driven service carries `OnFailure=address-validator-unit-failure@%n.service`. A failed
 oneshot otherwise only sets `failed` state, which is how #228 went unnoticed.
 A new timer's service must carry the hook — `tests/unit/test_unit_failure_hooks.py`
-enforces it.
+enforces it. The drift check is the one exception: its monitor reports it.
 
 The restarting services carry it too (#248), with `RestartMode=direct` and an
 explicit, reachable start limit; the test's docstring says why each is needed. A

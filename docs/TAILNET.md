@@ -14,7 +14,7 @@ tailnet is in its `docs/reference/tailscale.md`.
 |---|---|
 | Node | `address-validator`, `100.75.8.39`, MagicDNS `address-validator.taild0fb76.ts.net` |
 | Tag | `tag:address-validator`: tagged, **non-ephemeral**, key expiry disabled |
-| ACL | `tag:address-validator → tag:notifier:9000` (unit-failure dispatch, #232), `→ tag:status:9000` (co-status liveness check-in, #255) and `→ tag:provisioner:9000` (daily patching report, #495). SSH in: `tag:co-fleet-operator` only, as `exedev`, plus its `tcp:22` ([below](#tailscale-ssh)). `:9001` (notifier and co-status dev) is dropped |
+| ACL | `tag:address-validator → tag:notifier:9000` (unit-failure dispatch, #232), `→ tag:status:9000` (co-status check-ins: liveness, backup, drift, #255) and `→ tag:provisioner:9000` (daily patching report, #495). SSH in: `tag:co-fleet-operator` only, as `exedev`, plus its `tcp:22` ([below](#tailscale-ssh)). `:9001` (notifier and co-status dev) is dropped |
 | Joined | 2026-09-29, Tailscale 1.102.4 from the official apt repo. Upgrades arrive with OS patching (`unattended-upgrade`), so read the live version with `tailscale version`: 1.104.7 since 2026-11-13 (1.104.2 on 2026-10-23 was TS-2026-013, #345) |
 | DNS | MagicDNS owns `/etc/resolv.conf` (operator decision): every outbound name, USPS and Google included, resolves through `tailscaled`. The `systemd-resolved` `resolvconf` shim is diverted so a restart can't leave it with no upstream (#450, [DNS triage](#dns-triage)) |
 

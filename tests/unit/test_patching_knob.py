@@ -151,7 +151,7 @@ def test_no_image_owner_line() -> None:
     assert _named("image-owner") == []
 
 
-# Frequent probes: a timer that fires every few minutes can't sit inside a quiet
+# Frequent probes: a timer that fires every hour or less can't sit inside a quiet
 # range, and a liveness probe shouldn't stand down for the window, where the
 # service it watches is restarted on purpose. So each is declared here with its
 # reason, and held to a class contract instead (the tests below): monotonic,
@@ -168,6 +168,11 @@ FREQUENT_PROBES = {
         "#255: co-status check-in, every 5 min. Reads /api/v2/health; co-status's "
         "deadline is the monitor's interval, so a quiet range would page, and its "
         "20 s retry rides out the patch run's restarts"
+    ),
+    "address-validator-drift.timer": (
+        "#485: co-status check-in, hourly. Reads GitHub and this host's unit files, "
+        "never a service, so a restart can't alert it; a quiet range would leave two "
+        "check-ins missing, which pages"
     ),
 }
 # The patching-hosts restarter scan's own pattern (probe.sh RESTART_RE): a
@@ -299,7 +304,7 @@ def test_no_excepted_unit_restarts_a_service(service: Path) -> None:
     assert exec_lines
     for line in exec_lines:
         assert not SKILL_RESTART_RE.search(line), f"{service.name}: {line}"
-    scripts = [w for line in exec_lines for w in line.split() if w.startswith("infra/")]
+    scripts = [w for ln in exec_lines for w in ln.split() if w.startswith(("infra/", "scripts/"))]
     assert scripts or service.name in MODULE_UNITS, f"{service.name}: no script to read"
     for name in scripts:
         hits = [ln for ln in _code_lines(REPO_ROOT / name) if SKILL_RESTART_RE.search(ln)]
@@ -727,6 +732,10 @@ WRAPPER = (
     '/bin/sh -c \'r=$$(pwd -P); export PYTHONPATH="$$r/src"; exec "$$r/.venv/bin/$$0" "$$@"\' '
 )
 
+# The skill's own form, without PYTHONPATH: its module imports nothing of ours, and
+# tests/deploy/test_deploy_drift.py requires this ExecStart= word for word.
+DRIFT_EXEC = '/bin/sh -c \'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"\' python scripts/deploy_drift.py'
+
 
 def test_every_unit_starts_through_the_wrapper_or_names_its_script() -> None:
     for unit in sorted(DEPLOY.glob("address-validator*.service")):
@@ -734,6 +743,6 @@ def test_every_unit_starts_through_the_wrapper_or_names_its_script() -> None:
             continue
         for line in re.findall(r"^ExecStart(?:Pre|Post)?=(.*)$", unit.read_text(), re.M):
             command = line.lstrip("-@+!:")
-            assert command.startswith((WRAPPER, "/bin/bash infra/", "/usr/bin/logger ")), (
-                f"{unit.name}: {line}"
-            )
+            assert command == DRIFT_EXEC or command.startswith(
+                (WRAPPER, "/bin/bash infra/", "/usr/bin/logger ")
+            ), f"{unit.name}: {line}"

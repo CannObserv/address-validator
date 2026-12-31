@@ -81,14 +81,14 @@ build_extra() {
 # model in the tree loads.
 post_build_check() {
   local scripts
-  scripts="$(grep -hoE 'python infra/[a-z_]+\.py' "$release/$UNITS_DIR/"*.service | sed 's|^python infra/||; s|\.py$||' | sort -u || :)"
+  scripts="$(grep -hoE 'python (infra|scripts)/[a-z_]+\.py' "$release/$UNITS_DIR/"*.service | sed -E 's#^python (infra|scripts)/##; s#\.py$##' | sort -u || :)"
   if [[ -z "$scripts" ]]; then
-    note "no unit in $build runs a script in infra/, so this check no longer reads them"
+    note "no unit in $build runs a script in infra/ or scripts/, so this check no longer reads them"
     return 1
   fi
   # A fixed environment: what the deploying shell exports must not decide it.
   # shellcheck disable=SC2086  # one word per module
-  env -u VALIDATION_CACHE_DSN -u CUSTOM_MODEL_PATH PYTHONPATH="$release/src:$release/infra" \
+  env -u VALIDATION_CACHE_DSN -u CUSTOM_MODEL_PATH PYTHONPATH="$release/src:$release/infra:$release/scripts" \
     .venv/bin/python -B -c '
 import importlib, pathlib, sys
 
