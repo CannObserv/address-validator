@@ -7,7 +7,8 @@
     "EMBEDDING_MODEL": "nomic-embed-text",
     "EMBEDDING_DIMENSIONS": "768",
     "EXTRA_EXTENSIONS": ".service,.timer,.conf,.default",
-    "SOCRATICODE_SPEC": "socraticode@1.14.0"
+    "SOCRATICODE_SPEC": "socraticode@1.14.0",
+    "ENABLE_TOOL_SEARCH": "auto"
   },
   "skillOverrides": {
     "adopting-dependabot": "user-invocable-only",
