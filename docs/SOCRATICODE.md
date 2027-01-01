@@ -282,8 +282,8 @@ schemas at session start, with no `ToolSearch` first. It is a pilot for
 CannObserv/index#110, read on 2027-01-17, to see whether agents then search more.
 
 - `auto` loads **every** deferred tool, about 46,000 tokens a session, while
-  they total under 100,000 (both measured on `co-index`, 2.1.358). At or above
-  that, all stay deferred.
+  they total under 10% of the context window (100,000; both measured on
+  `co-index`, 2.1.358). At or above that, all stay deferred.
 - **Prefetch** above still describes the deferred case, on purpose: it, the
   hook and AGENTS.md stay unchanged until the read. Tools already loaded? Skip it.
 - Undo: delete the line. Open sessions keep the old setting.
