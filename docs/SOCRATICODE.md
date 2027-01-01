@@ -275,6 +275,19 @@ outranks first-party code in `codebase_search` results.
 Everything below the END marker survives an `init-socraticode` re-run. Measured
 figures carry the date they were taken; re-measure rather than trusting them.
 
+### Pilot: tools loaded at session start (#549)
+
+`ENABLE_TOOL_SEARCH=auto` in `.claude/settings.json` loads the `codebase_*`
+schemas at session start, with no `ToolSearch` first. It is a pilot for
+CannObserv/index#110, read on 2027-01-17, to see whether agents then search more.
+
+- `auto` loads **every** deferred tool, about 46,000 tokens a session, while
+  they total under 100,000 (both measured on `co-index`, 2.1.358). At or above
+  that, all stay deferred.
+- **Prefetch** above still describes the deferred case, on purpose: it, the
+  hook and AGENTS.md stay unchanged until the read. Tools already loaded? Skip it.
+- Undo: delete the line. Open sessions keep the old setting.
+
 ### Schemas: no schema artifact, so never context search
 
 No DB schema, migration or source file is a context artifact here (the API
